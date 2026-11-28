@@ -125,7 +125,6 @@ const markAnswered = (questionNumber, answered, correct = false, selectedAnswer 
     correctQuestions.value = nextCorrect;
     showResumeNotice.value = false;
     if (nextAnswered.size === props.questionCount) {
-        resultDismissed.value = false;
         attemptCompleted.value = true;
     }
 
@@ -407,11 +406,11 @@ const startNewStudy = () => {
                 <StudyPaywallNotice @back="moveTo(previewQuestionLimit - 1)" />
             </div>
 
-            <div v-if="displayMode === 'study' && !showStudyIntro && !shouldShowResult && !isCurrentStudyLocked && currentAnswered && currentIndex < questionCount - 1" class="mx-auto mt-5 flex w-full max-w-4xl justify-center px-2 pt-2">
+            <div v-if="displayMode === 'study' && !showStudyIntro && !shouldShowResult && !(isComplete && hasFullStudyAccess) && !isCurrentStudyLocked && currentAnswered && currentIndex < questionCount - 1" class="mx-auto mt-5 flex w-full max-w-4xl justify-center px-2 pt-2">
                 <button type="button" class="inline-flex min-h-11 w-64 max-w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 hover:text-gray-950 sm:w-80 md:w-96" @click="moveTo(currentIndex + 1)">次の問題</button>
             </div>
 
-            <div v-if="displayMode === 'study' && isComplete && resultDismissed && hasFullStudyAccess" class="mx-auto mt-4 flex w-full max-w-4xl justify-center px-2">
+            <div v-if="displayMode === 'study' && !showStudyIntro && isComplete && resultDismissed && hasFullStudyAccess" class="mx-auto mt-5 flex w-full max-w-4xl justify-center px-2 pt-2">
                 <button type="button" class="inline-flex min-h-11 w-64 max-w-full items-center justify-center rounded-lg border bg-white px-5 py-2.5 text-sm font-semibold transition sm:w-80 md:w-96" :class="isIppanStudyTheme ? 'border-fuchsia-300 text-fuchsia-700 hover:bg-pink-50' : isSenmonStudyTheme ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50' : 'border-violet-300 text-violet-700 hover:bg-violet-50'" @click="showStudyResult">採点結果を見る</button>
             </div>
 

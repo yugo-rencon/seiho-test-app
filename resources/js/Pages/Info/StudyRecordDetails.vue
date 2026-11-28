@@ -14,6 +14,7 @@ const props = defineProps({
 
 const correctCount = computed(() => props.record?.answers.filter((answer) => answer.is_correct).length ?? 0);
 const isIppan = computed(() => props.scope === 'ippan');
+const isSenmon = computed(() => props.scope === 'senmon');
 const mypageRouteName = computed(() => ['ippan', 'senmon'].includes(props.scope) ? `${props.scope}.mypage` : 'mypage');
 const studyRecordsRouteName = computed(() => `${mypageRouteName.value}.studyRecords`);
 const selectExam = (key) => router.get(route(studyRecordsRouteName.value), { exam: key }, { preserveState: true });
@@ -41,7 +42,7 @@ const formatDate = (value) => {
         <h1 class="mt-4 text-xl font-bold text-slate-950">演習履歴</h1>
         <label v-if="selectedExam" class="mt-3 block text-xs font-semibold text-slate-600">
           試験
-          <select :value="selectedExam.exam_key" class="mt-1 block min-h-11 w-full rounded-lg bg-white text-sm text-slate-900" :class="isIppan ? 'border-pink-200 focus:border-fuchsia-500 focus:ring-fuchsia-500' : 'border-slate-300'" @change="selectExam($event.target.value)">
+          <select :value="selectedExam.exam_key" class="mt-1 block min-h-11 w-full rounded-lg bg-white text-sm text-slate-900" :class="isIppan ? 'border-pink-200 focus:border-fuchsia-500 focus:ring-fuchsia-500' : isSenmon ? 'border-emerald-200 focus:border-emerald-500 focus:ring-emerald-500' : 'border-slate-300'" @change="selectExam($event.target.value)">
             <option v-for="exam in exams" :key="exam.exam_key" :value="exam.exam_key">
               {{ isIppan ? '' : exam.subject_label + ' ' }}{{ exam.period_label }} フォーム{{ exam.form }}
             </option>
@@ -52,7 +53,7 @@ const formatDate = (value) => {
       <template v-if="record">
       <div class="mt-4 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <p class="text-xs font-semibold" :class="isIppan ? 'text-fuchsia-700' : 'text-violet-700'">{{ record.subject_label }}</p>
+          <p class="text-xs font-semibold" :class="isIppan ? 'text-fuchsia-700' : isSenmon ? 'text-emerald-700' : 'text-violet-700'">{{ record.subject_label }}</p>
           <h2 class="mt-1 text-xl font-bold tracking-tight text-slate-950">{{ record.period_label }} フォーム{{ record.form }}</h2>
           <p class="mt-1.5 text-[11px] text-slate-500">
             {{ record.status === 'completed' ? `完了日時 ${formatDate(record.completed_at)}` : `開始日時 ${formatDate(record.started_at)}` }}
@@ -62,7 +63,7 @@ const formatDate = (value) => {
           v-if="record.is_latest"
           :href="record.exam_href"
           class="inline-flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-xs font-semibold text-white transition"
-          :class="isIppan ? 'bg-fuchsia-700 hover:bg-fuchsia-800' : 'bg-violet-600 hover:bg-violet-700'"
+          :class="isIppan ? 'bg-fuchsia-700 hover:bg-fuchsia-800' : isSenmon ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-violet-600 hover:bg-violet-700'"
         >
           {{ record.status === 'completed' ? '問題を見直す' : '続きを学習' }}
         </Link>

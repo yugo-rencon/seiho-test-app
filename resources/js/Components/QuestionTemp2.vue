@@ -55,7 +55,7 @@
                         :key="choice"
                         type="button"
                         class="relative border bg-white px-4 font-extrabold transition focus:outline-none focus:ring-2 focus:ring-offset-2"
-                        :class="[trueFalseButtonClass(item, choice), isIppan ? 'min-h-14 rounded-md py-3 text-xl focus:ring-pink-400' : isSenmon ? 'rounded-md focus:ring-emerald-400' : 'rounded-md focus:ring-violet-400', selectedAnswers[item.questionNo] && !isIppan ? 'min-h-9 py-1 text-sm' : !isIppan ? 'min-h-12 py-2 text-base' : '']"
+                        :class="[trueFalseButtonClass(item, choice), isIppan ? 'min-h-14 rounded-md py-3 text-xl focus:ring-pink-400' : isSenmon ? 'rounded-md focus:ring-emerald-400' : 'rounded-md focus:ring-violet-400', !isIppan ? 'min-h-12 py-2 text-base' : '']"
                         :disabled="Boolean(selectedAnswers[item.questionNo])"
                         @click="answerTrueFalse(item, choice)"
                     >

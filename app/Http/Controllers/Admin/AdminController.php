@@ -284,48 +284,6 @@ class AdminController extends Controller
             ],
         ];
 
-        $scopePriceCaseSql = 'CASE COALESCE(purchases.scope, "seiho")
-            WHEN "seiho" THEN CASE
-                WHEN purchases.paid_at < "'.$premiumPriceSwitchAt.'" THEN 1980
-                WHEN purchases.paid_at < "'.$seihoPriceSwitchAt.'" THEN 2980
-                ELSE 2480
-            END
-            WHEN "daigaku" THEN CASE
-                WHEN purchases.paid_at < "'.$premiumPriceSwitchAt.'" THEN CASE
-                    WHEN purchases.paid_at < "'.$daigakuPriceSwitchAt.'" THEN 980
-                    ELSE 1480
-                END
-                ELSE 1980
-            END
-            WHEN "ouyou" THEN CASE
-                WHEN purchases.paid_at < "'.$premiumPriceSwitchAt.'" THEN CASE
-                    WHEN purchases.paid_at < "'.$basicExamPriceSwitchAt.'" THEN 480
-                    ELSE 980
-                END
-                ELSE 1280
-            END
-            WHEN "senmon" THEN CASE
-                WHEN purchases.paid_at < "'.$premiumPriceSwitchAt.'" THEN CASE
-                    WHEN purchases.paid_at < "'.$basicExamPriceSwitchAt.'" THEN 480
-                    ELSE 980
-                END
-                ELSE 1280
-            END
-            WHEN "ippan" THEN CASE
-                WHEN purchases.paid_at < "'.$premiumPriceSwitchAt.'" THEN CASE
-                    WHEN purchases.paid_at < "'.$basicExamPriceSwitchAt.'" THEN 480
-                    ELSE 980
-                END
-                ELSE 1280
-            END
-            WHEN "basic" THEN CASE
-                WHEN purchases.paid_at < "'.$basicBundlePriceSwitchAt.'" THEN 980
-                ELSE 1980
-            END
-            WHEN "hengaku" THEN 1280
-            ELSE 1980
-        END';
-
         $scopeOrder = ['seiho', 'daigaku', 'ouyou', 'senmon', 'ippan', 'hengaku', 'basic'];
 
         $salesBaseQuery = DB::table('purchases')
@@ -341,20 +299,20 @@ class AdminController extends Controller
 
         $salesSummary = (clone $salesBaseQuery)
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->selectRaw('COUNT(DISTINCT purchases.user_id) as buyers_count')
             ->first();
 
         $allTimeSalesSummary = (clone $allTimeSalesBaseQuery)
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->selectRaw('COUNT(DISTINCT purchases.user_id) as buyers_count')
             ->first();
 
         $allTimeSalesByScope = (clone $allTimeSalesBaseQuery)
             ->selectRaw('COALESCE(purchases.scope, "seiho") as scope')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->groupBy('scope')
             ->get();
 
@@ -362,7 +320,7 @@ class AdminController extends Controller
             ->selectRaw('YEAR(purchases.paid_at) as year')
             ->selectRaw('COALESCE(purchases.scope, "seiho") as scope')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->groupBy('year', 'scope')
             ->orderByDesc('year')
             ->get();
@@ -370,7 +328,7 @@ class AdminController extends Controller
         $monthlySales = (clone $salesBaseQuery)
             ->selectRaw('DATE_FORMAT(purchases.paid_at, "%Y-%m") as month')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->groupBy('month')
             ->orderBy('month')
             ->get();
@@ -379,7 +337,7 @@ class AdminController extends Controller
             ->selectRaw('DATE_FORMAT(purchases.paid_at, "%Y-%m") as month')
             ->selectRaw('COALESCE(purchases.scope, "seiho") as scope')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->groupBy('month', 'scope')
             ->orderBy('month')
             ->get();
@@ -388,7 +346,7 @@ class AdminController extends Controller
             ->selectRaw('DATE(purchases.paid_at) as day')
             ->selectRaw('COALESCE(purchases.scope, "seiho") as scope')
             ->selectRaw('COUNT(*) as sales_count')
-            ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+            ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
             ->groupBy('day', 'scope')
             ->orderBy('day')
             ->get();
@@ -414,11 +372,11 @@ class AdminController extends Controller
         $yesterdayStart = Carbon::yesterday()->startOfDay();
         $yesterdayEnd = Carbon::yesterday()->endOfDay();
 
-        $buildPeriodSummary = function ($from, $to) use ($salesBaseQuery, $scopePriceCaseSql) {
+        $buildPeriodSummary = function ($from, $to) use ($salesBaseQuery) {
             $row = (clone $salesBaseQuery)
                 ->whereBetween('purchases.paid_at', [$from, $to])
                 ->selectRaw('COUNT(*) as sales_count')
-                ->selectRaw("COALESCE(SUM({$scopePriceCaseSql}), 0) as total_amount")
+                ->selectRaw('COALESCE(SUM(purchases.amount_yen), 0) as total_amount')
                 ->first();
 
             return [
@@ -950,6 +908,7 @@ class AdminController extends Controller
                             'stripe_session_id' => sprintf('admin-manual-%s-%d-%s', $scope, $userId, now()->format('YmdHisv')),
                             'stripe_payment_intent_id' => null,
                             'status' => 'paid',
+                            'amount_yen' => 0,
                             'scope' => $scope,
                             'paid_at' => now(),
                             'created_at' => now(),

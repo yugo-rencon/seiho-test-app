@@ -1,6 +1,6 @@
 <script setup>
 import { Link, Head, router, useForm, usePage } from "@inertiajs/vue3";
-import { computed, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import AdminLayout from "@/Layouts/AdminLayout.vue";
 
 const props = defineProps({
@@ -40,36 +40,60 @@ const setStatus = (contactId, nextStatus) => {
     );
 };
 
-const noteForms = Object.fromEntries(
-    (props.contacts?.data ?? []).map((contact) => [
-        contact.id,
-        useForm({ admin_note: contact.admin_note ?? "" }),
-    ]),
-);
-const initialNotes = Object.fromEntries(
-    (props.contacts?.data ?? []).map((contact) => [contact.id, contact.admin_note ?? ""]),
-);
+const noteForms = reactive({});
+const savedNotes = reactive({});
+
+watch(() => props.contacts.data, (contacts) => {
+    for (const contact of contacts) {
+        if (noteForms[contact.id]) continue;
+        const note = contact.admin_note ?? "";
+        noteForms[contact.id] = useForm({ admin_note: note });
+        savedNotes[contact.id] = note;
+    }
+}, { immediate: true });
 
 const saveNote = (contactId) => {
     const form = noteForms[contactId];
-    if (!form) return;
+    if (form.processing || form.admin_note === savedNotes[contactId]) return;
+    const submittedNote = form.admin_note;
     form.post(route(contactsUpdateNoteRoute.value, { contact: contactId }), {
         preserveScroll: true,
         onSuccess: () => {
-            initialNotes[contactId] = form.admin_note ?? "";
+            savedNotes[contactId] = submittedNote;
         },
     });
 };
 
-const saveNoteOnBlur = (contactId) => {
-    const form = noteForms[contactId];
-    if (!form || form.processing) return;
+const replyVersion = ref("template");
+const replyTextArea = ref(null);
+const copyMessage = ref("");
+const correctionReply = (question, answer) => `件名　ご指摘いただいた解答の修正について
 
-    // 変更がない場合は送らない（保存忘れ対策の自動保存だけ行う）
-    const original = initialNotes[contactId] ?? "";
-    if ((form.admin_note ?? "") === (original ?? "")) return;
+お問い合わせいただきありがとうございます。
 
-    saveNote(contactId);
+ご指摘の内容を確認したところ、「${question}」の解答に誤りがございました。
+
+ご指摘のとおり、正しい解答は「${answer}」です。該当箇所の解答を修正いたしました。
+
+このたびは誤りをご指摘いただき、ありがとうございました。
+
+今後ともよろしくお願いいたします。
+
+生保試験過去問解説
+運営事務局`;
+const replyText = computed(() => replyVersion.value === "example"
+    ? correctionReply("2025年 生命保険会計 フォームC 問22 イ", "合計試算表")
+    : correctionReply("［年度・科目・フォーム・問題番号］", "［正しい解答］"));
+
+const copyReply = async () => {
+    try {
+        await navigator.clipboard.writeText(replyText.value);
+        copyMessage.value = "コピーしました";
+    } catch {
+        replyTextArea.value.focus();
+        replyTextArea.value.select();
+        copyMessage.value = "選択した文章をコピーしてください";
+    }
 };
 
 const statusLabel = (value) => {
@@ -115,6 +139,39 @@ const statusTabs = [
                     ユーザー管理へ戻る
                 </Link>
             </div>
+
+            <details class="mb-4 rounded-xl border border-gray-200 bg-white p-4">
+                <summary class="cursor-pointer text-sm font-semibold text-gray-900">返信テンプレート</summary>
+                <div class="mt-4">
+                    <div class="mb-3 flex flex-wrap items-center gap-2">
+                        <select
+                            v-model="replyVersion"
+                            aria-label="表示する返信文"
+                            class="rounded-lg border-gray-200 text-sm"
+                            @change="copyMessage = ''"
+                        >
+                            <option value="template">解答の修正（テンプレート）</option>
+                            <option value="example">解答の修正（2025年 生命保険会計 フォームC 問22 イ）</option>
+                        </select>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            @click="copyReply"
+                        >
+                            件名と本文をコピー
+                        </button>
+                        <span role="status" class="text-xs text-gray-600">{{ copyMessage }}</span>
+                    </div>
+                    <textarea
+                        ref="replyTextArea"
+                        :value="replyText"
+                        aria-label="返信メールの件名と本文"
+                        rows="14"
+                        readonly
+                        class="block w-full resize-y rounded-lg border-gray-200 bg-gray-50 p-3 text-sm leading-relaxed"
+                    ></textarea>
+                </div>
+            </details>
 
             <div class="mb-4 grid gap-2 sm:grid-cols-4">
                 <div class="rounded-xl border border-gray-100 bg-white p-3">
@@ -220,22 +277,32 @@ const statusTabs = [
                         </button>
                     </div>
 
-                    <div class="mt-3">
+                    <div class="mt-4 border-t border-gray-100 pt-4">
+                        <label :for="`contact-note-${contact.id}`" class="mb-2 block text-sm font-semibold text-gray-900">
+                            管理メモ
+                        </label>
                         <textarea
+                            :id="`contact-note-${contact.id}`"
                             v-model="noteForms[contact.id].admin_note"
-                            rows="3"
-                            class="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-purple-300 focus:outline-none"
-                            placeholder="管理者メモ（返信内容、対応履歴など）"
-                            @blur="saveNoteOnBlur(contact.id)"
+                            rows="10"
+                            maxlength="5000"
+                            class="block w-full resize-y rounded-lg border border-gray-200 px-3 py-2 text-sm leading-relaxed focus:border-purple-300 focus:outline-none"
+                            placeholder="返信内容や対応履歴を記録"
+                            @blur="saveNote(contact.id)"
                         ></textarea>
+                        <p v-if="noteForms[contact.id].errors.admin_note" role="alert" class="mt-2 text-xs text-red-700">
+                            {{ noteForms[contact.id].errors.admin_note }}
+                        </p>
                         <div class="mt-2 flex items-center justify-between gap-2">
-                            <p class="text-[11px] text-gray-500">
-                                フォーカスを外すと自動保存されます
+                            <p role="status" class="text-xs text-gray-500">
+                                <span v-if="noteForms[contact.id].processing">保存中…</span>
+                                <span v-else-if="noteForms[contact.id].recentlySuccessful && noteForms[contact.id].admin_note === savedNotes[contact.id]">保存しました</span>
+                                <span v-else>入力欄から離れると自動保存されます</span>
                             </p>
                             <button
                                 type="button"
                                 class="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-60"
-                                :disabled="noteForms[contact.id].processing"
+                                :disabled="noteForms[contact.id].processing || noteForms[contact.id].admin_note === savedNotes[contact.id]"
                                 @click="saveNote(contact.id)"
                             >
                                 メモ保存

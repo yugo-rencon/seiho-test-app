@@ -58,6 +58,7 @@ class BillingController extends Controller
                     'user_id' => (string) $user->id,
                     'plan' => 'premium',
                     'scope' => $scope,
+                    'purchase_amount_yen' => (string) config("services.stripe.purchase_amounts.{$scope}"),
                 ],
                 'success_url' => $this->appendQueryToUrl(
                     $returnTo ? url($returnTo) : route($defaultMypageRoute),

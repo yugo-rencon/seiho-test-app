@@ -126,9 +126,17 @@ class StripeWebhookController extends Controller
 
         $priceId = $this->resolvePriceId($scope);
         $currency = isset($session->currency) ? strtolower((string) $session->currency) : 'jpy';
+        $configuredAmount = filter_var(
+            $session->metadata->purchase_amount_yen ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 0]],
+        );
+        $purchaseAmount = $currency === 'jpy'
+            ? ($session->amount_total ?? ($configuredAmount === false ? null : $configuredAmount))
+            : null;
         $amount = isset($session->amount_total)
             ? ($currency === 'jpy' ? (int) $session->amount_total : (int) round($session->amount_total / 100))
-            : $this->defaultAmount($scope);
+            : ($purchaseAmount ?? config("services.stripe.purchase_amounts.{$scope}"));
 
         $productId = DB::table('products')
             ->where('stripe_price_id', $priceId)
@@ -156,13 +164,18 @@ class StripeWebhookController extends Controller
             ->where('stripe_session_id', $session->id)
             ->first();
 
+        if ($existing?->status === 'paid' && $status === 'pending') {
+            return;
+        }
+
         $payload = [
             'user_id' => $userId,
             'product_id' => $productId,
             'stripe_session_id' => $session->id,
             'stripe_payment_intent_id' => isset($session->payment_intent) ? (string) $session->payment_intent : null,
             'status' => $status,
-            'paid_at' => $paidAt,
+            'paid_at' => $existing?->paid_at ?? $paidAt,
+            'amount_yen' => $existing?->amount_yen ?? ($status === 'paid' ? $purchaseAmount : null),
             'scope' => $scope,
             'updated_at' => now(),
         ];
@@ -196,17 +209,6 @@ class StripeWebhookController extends Controller
             'basic' => config('services.stripe.price_basic_premium'),
             default => config('services.stripe.price_seiho_premium')
                 ?: config('services.stripe.price_premium'),
-        };
-    }
-
-    private function defaultAmount(string $scope): int
-    {
-        return match ($scope) {
-            'daigaku' => 1980,
-            'ippan' => 1280,
-            'senmon', 'ouyou', 'hengaku' => 1280,
-            'basic' => 1980,
-            default => 2980,
         };
     }
 

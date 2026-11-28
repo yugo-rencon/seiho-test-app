@@ -44,6 +44,7 @@ class GenerateSitemap extends Command
             '/ouyou/policy',
             '/ouyou/terms',
             '/ouyou/contact',
+            '/hengaku',
             '/ippan',
             '/ippan/policy',
             '/ippan/terms',
@@ -92,7 +93,7 @@ class GenerateSitemap extends Command
             }
         }
 
-        $senmonOuyouYears = ['2025', '2024', '2023', '2022', '2021', '2020'];
+        $senmonOuyouYears = ['2026', '2025', '2024', '2023', '2022', '2021'];
         $senmonOuyouPeriods = [
             'h1' => ['a', 'b'],
             'h2' => ['a', 'b', 'c', 'd'],
@@ -100,10 +101,21 @@ class GenerateSitemap extends Command
         foreach (['senmon', 'ouyou'] as $scope) {
             foreach ($senmonOuyouYears as $year) {
                 foreach ($senmonOuyouPeriods as $period => $scopeForms) {
+                    if ($year === '2026' && $period === 'h2') {
+                        continue;
+                    }
+
                     foreach ($scopeForms as $form) {
                         $sitemap->add(Url::create("{$baseUrl}/{$scope}/{$year}-{$period}-{$form}"));
                     }
                 }
+            }
+        }
+
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
+            $uri = $route->uri();
+            if (preg_match('#^hengaku/\d{4}-h[12]-[a-d]$#', $uri)) {
+                $sitemap->add(Url::create("{$baseUrl}/{$uri}"));
             }
         }
 

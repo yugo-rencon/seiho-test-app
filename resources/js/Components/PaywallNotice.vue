@@ -32,7 +32,7 @@ const priceNumberText = computed(() =>
         ? "1,280"
         : scope.value === "daigaku"
           ? "1,980"
-          : "2,480",
+          : "2,980",
 );
 const unlockedCountText = computed(() => "公開中のすべての解説");
 const paywallText = computed(() => {

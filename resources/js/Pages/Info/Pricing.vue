@@ -170,7 +170,7 @@ const scopePlan = computed(() => {
     }
 
     return {
-        price: "¥2,480",
+        price: "¥2,980",
         description: "全科目・全年度・全フォームの解説を一括で解放",
         features: [
             "全科目・全年度・全フォームの解説を閲覧可能",

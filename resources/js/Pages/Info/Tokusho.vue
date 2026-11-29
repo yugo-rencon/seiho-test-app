@@ -75,11 +75,8 @@ const contactHref = computed(() => {
                     <div class="grid gap-2 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 sm:p-4">
                         <dt class="font-medium text-gray-800">無料公開範囲</dt>
                         <dd class="text-gray-700">
-                            生保講座：最新年度フォームAなど一部コンテンツ<br />
-                            生命保険大学課程：最新年度フォームAなど一部コンテンツ<br />
-                            生命保険一般課程・応用課程：2025年前半実施フォームA<br />
-                            生命保険専門課程：2026年4月〜8月実施フォームA<br />
-                            変額保険販売資格：2026年4月〜8月実施フォームA
+                            各課程・資格では、最新年度のフォームAなど、一部の解説を無料で公開しています。<br />
+                            無料公開の対象は、各課程・資格の解説一覧をご確認ください。
                         </dd>
                     </div>
                     <div class="grid gap-2 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 sm:p-4">

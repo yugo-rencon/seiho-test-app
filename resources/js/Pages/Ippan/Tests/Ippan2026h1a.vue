@@ -175,6 +175,7 @@ const sentenceChoices = {
         :max-score="studyConfig.maxScore"
         :score-sections="studyConfig.scoreSections"
         :is-draft="isDraft"
+        home-route="ippan.index"
         #default="{ learningMode }"
     >
         <QuestionTemp3

@@ -126,7 +126,7 @@
     import PaywallNotice from "./PaywallNotice.vue";
     import RelatedProblems from "./RelatedProblems.vue";
     import StudyAnswerFeedback from "./StudyAnswerFeedback.vue";
-    import { getPaywallStartQuestion, hasPremiumAccess, isPaidYear, requiresIppanFreeLogin } from "@/utils/paywall";
+    import { getPaywallStartQuestion, hasPremiumAccess, isPaidYear } from "@/utils/paywall";
 
     const props = defineProps({
         questionNumber: {
@@ -305,11 +305,10 @@ const usesCompactStudyLayout = computed(() => isIppan.value || isSenmon.value);
     });
 
     const shouldHideByPaywall = computed(() => {
-        const requiresLogin = requiresIppanFreeLogin(page.props);
         const isPaid = isPaidYear(props.subject, props.title);
         const isUnlocked = hasPremiumAccess(page.props);
         return (
-            (requiresLogin || (isPaid && !isUnlocked)) &&
+            isPaid && !isUnlocked &&
             blockStartQuestion.value >= paywallStartQuestion.value
         );
     });

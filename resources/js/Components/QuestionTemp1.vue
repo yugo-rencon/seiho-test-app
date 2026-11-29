@@ -140,7 +140,7 @@ import { usePage } from "@inertiajs/vue3";
 import PaywallNotice from "./PaywallNotice.vue";
 import RelatedProblems from "./RelatedProblems.vue";
 import StudyAnswerFeedback from "./StudyAnswerFeedback.vue";
-import { getPaywallStartQuestion, hasPremiumAccess, isPaidYear, requiresIppanFreeLogin } from "@/utils/paywall";
+import { getPaywallStartQuestion, hasPremiumAccess, isPaidYear } from "@/utils/paywall";
 import { formatInlineContentHtml } from "@/utils/formatContentHtml";
 
 const props = defineProps({
@@ -290,10 +290,9 @@ const usesCompactStudyLayout = computed(() => isIppan.value || isSenmon.value);
 const paywallStartQuestion = computed(() => getPaywallStartQuestion(props.title));
 
 const shouldHideByPaywall = computed(() => {
-    const requiresLogin = requiresIppanFreeLogin(page.props);
     const isPaid = isPaidYear(props.subject, props.title);
     const isUnlocked = hasPremiumAccess(page.props);
-    return (requiresLogin || (isPaid && !isUnlocked))
+    return isPaid && !isUnlocked
         && Number(props.questionNumber) >= paywallStartQuestion.value;
 });
 

@@ -31,10 +31,6 @@ const visibleYears = computed(() =>
 );
 const page = usePage();
 const hasPremium = computed(() => page.props.auth?.hasPremiumIppan === true);
-const isLoggedIn = computed(() => Boolean(page.props.auth?.user));
-const loginHref = computed(() =>
-    route("login", { scope: "ippan", return_to: String(page.url ?? "/ippan") }),
-);
 const pricingHref = computed(() =>
     route("pricing", { scope: "ippan", return_to: String(page.url ?? "/ippan") }),
 );
@@ -125,22 +121,21 @@ const getFormHref = (year, period, form) => {
                                 <div class="text-base font-bold text-gray-900 sm:text-lg">
                                     {{ year }}年
                                 </div>
-                                <Link
-                                    v-if="Number(year) === 2026 && activePeriod.id === 'h1' && !isLoggedIn"
-                                    :href="loginHref"
-                                    class="whitespace-nowrap text-[13px] font-semibold text-fuchsia-700 underline decoration-pink-300 underline-offset-4 transition hover:text-fuchsia-900 hover:decoration-fuchsia-700 focus:outline-none focus:ring-2 focus:ring-pink-400 focus:ring-offset-2"
-                                >
-                                    無料登録で最新年度の解説を見る →
-                                </Link>
                             </div>
 
                             <div class="mt-4 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                                 <template v-for="form in activePeriod.forms" :key="`${activePeriod.id}-${year}-${form}`">
                                     <Link
                                         :href="getFormHref(year, activePeriod, form)"
-                                        class="inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-pink-200 bg-white px-2 py-1.5 text-[12px] font-semibold text-fuchsia-700 transition hover:bg-pink-50 sm:w-32 sm:px-4 sm:py-2 sm:text-sm"
+                                        class="relative inline-flex w-full items-center justify-center whitespace-nowrap rounded-full border border-pink-200 bg-white px-2 py-1.5 text-[12px] font-semibold text-fuchsia-700 transition hover:bg-pink-50 sm:w-32 sm:px-4 sm:py-2 sm:text-sm"
                                     >
                                         {{ getFormLabel(year, activePeriod.id, form) }}
+                                        <span
+                                            v-if="!hasPremium && year === 2026 && activePeriod.id === 'h1' && form === 'a'"
+                                            class="absolute -right-1 -top-1 rounded-full bg-pink-100 px-1.5 py-0.5 text-[8px] font-bold leading-none text-fuchsia-700 shadow-sm ring-1 ring-white sm:text-[9px]"
+                                        >
+                                            無料
+                                        </span>
                                     </Link>
                                 </template>
                             </div>

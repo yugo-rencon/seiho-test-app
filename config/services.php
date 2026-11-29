@@ -44,7 +44,7 @@ return [
         'price_basic_premium' => env('STRIPE_PRICE_BASIC_PREMIUM'),
         // 円建ての設定額。価格変更時は対応する Stripe Price ID も切り替える。
         'purchase_amounts' => [
-            'seiho' => 2980,
+            'seiho' => 2480,
             'daigaku' => 1980,
             'ippan' => 1280,
             'senmon' => 1280,

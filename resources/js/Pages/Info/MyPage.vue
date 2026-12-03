@@ -519,13 +519,13 @@ const excellent = computed(
         </p>
       </div>
 
-      <div v-if="!props.scoreOnly" class="space-y-4">
-        <div class="rounded-xl border border-slate-200 bg-white p-4 sm:px-5">
-          <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
+      <div v-if="!props.scoreOnly" class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+        <section class="px-4 py-4 sm:px-6 sm:py-5">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <div class="text-sm font-semibold text-gray-500">アカウント</div>
-                <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">全試験共通</span>
+                <span class="text-xs text-slate-500">全試験共通</span>
               </div>
               <div class="no-data-detectors mt-1 break-all text-sm font-semibold text-gray-900">
                 {{ user?.email || '未ログイン' }}
@@ -533,7 +533,7 @@ const excellent = computed(
             </div>
             <button
               type="button"
-              class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:border-gray-400 hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-500"
               @click="logout"
             >
               <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -542,9 +542,9 @@ const excellent = computed(
               ログアウト
             </button>
           </div>
-        </div>
+        </section>
 
-        <div class="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="divide-y divide-slate-100">
           <Link
             v-if="props.showStudyRecords"
             :href="route(['ippan', 'senmon'].includes(props.scope) ? `${props.scope}.mypage.studyRecords` : 'mypage.studyRecords')"
@@ -575,13 +575,13 @@ const excellent = computed(
           </div>
         </div>
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4 sm:px-5">
-          <div class="mb-3 text-sm font-semibold text-slate-800">購入状況</div>
-          <div v-if="activePurchaseStatuses.length" class="grid gap-2 sm:grid-cols-2">
+        <section class="px-4 py-4 sm:px-6 sm:py-5">
+          <h2 class="mb-2 text-sm font-semibold text-slate-900">購入状況</h2>
+          <div v-if="activePurchaseStatuses.length" class="divide-y divide-slate-100">
             <div
               v-for="status in activePurchaseStatuses"
               :key="status.key"
-              class="rounded-lg border border-slate-200 bg-slate-50/50 px-4 py-4"
+              class="py-2"
             >
               <div class="flex items-center justify-between gap-3">
                 <div>
@@ -617,7 +617,7 @@ const excellent = computed(
               料金プランを見る
             </Link>
           </div>
-        </div>
+        </section>
       </div>
 
       <div

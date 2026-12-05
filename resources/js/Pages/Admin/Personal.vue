@@ -608,8 +608,11 @@ const deleteStudyLog = () => {
 <template>
     <PersonalToolsLayout title="個人管理">
         <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-            <div class="mb-6">
+            <div class="mb-6 flex items-start justify-between gap-3">
                 <h1 class="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">個人管理</h1>
+                <Link :href="route('admin.index')" class="shrink-0 rounded px-1 py-2 text-xs text-gray-500 hover:text-gray-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-500">
+                    管理画面
+                </Link>
             </div>
 
             <nav class="mb-7 grid grid-cols-5 gap-1 rounded-xl bg-gray-100 p-1" aria-label="個人管理のカテゴリー">

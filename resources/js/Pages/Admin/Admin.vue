@@ -1180,9 +1180,14 @@ const peakHour2h = computed(() => {
 <template>
     <AdminLayout title="管理画面">
         <div class="container mx-auto max-w-6xl px-5 py-8 pb-24">
-            <div class="mb-6">
-                <h1 class="text-2xl font-bold text-gray-900">管理者画面</h1>
-                <p class="mt-1 text-sm text-gray-500">ユーザーの情報を管理できます。</p>
+            <div class="mb-6 flex items-start justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">管理者画面</h1>
+                    <p class="mt-1 text-sm text-gray-500">ユーザーの情報を管理できます。</p>
+                </div>
+                <Link :href="route('admin.personal.index')" class="shrink-0 rounded px-1 py-2 text-xs text-gray-500 hover:text-gray-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-500">
+                    個人管理
+                </Link>
             </div>
 
             <div class="mb-2">

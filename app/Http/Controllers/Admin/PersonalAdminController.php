@@ -15,6 +15,8 @@ use Inertia\Response;
 
 class PersonalAdminController extends Controller
 {
+    private const EXERCISE_ACTIVITIES = ['腕立て', 'スクワット'];
+
     public function index(Request $request): Response
     {
         $logs = PersonalStudyLog::query()
@@ -132,6 +134,7 @@ class PersonalAdminController extends Controller
             });
 
         $exerciseLogs = PersonalExerciseLog::query()
+            ->whereIn('activity', self::EXERCISE_ACTIVITIES)
             ->select(['id', 'exercised_on', 'activity', 'completed', 'memo', 'repetitions'])
             ->orderByDesc('exercised_on')
             ->get();
@@ -155,19 +158,9 @@ class PersonalAdminController extends Controller
             ->groupBy(fn (PersonalExerciseLog $log) => $log->exercised_on->format('Y-m'))
             ->sortKeysDesc()
             ->map(function ($monthLogs, string $month) {
-                $walkingCount = $monthLogs->where('activity', 'ウォーキング')->where('completed', true)->count();
-                $runningCount = $monthLogs->where('activity', 'ランニング')->where('completed', true)->count();
-                $strengthTrainingCount = $monthLogs->where('activity', '筋トレ')->where('completed', true)->count();
-                $pushUpCount = $monthLogs->where('activity', '腕立て')->where('completed', true)->count();
-
                 return [
                     'month' => $month,
                     'month_label' => $monthLogs->first()->exercised_on->format('Y/m'),
-                    'walking_count' => $walkingCount,
-                    'running_count' => $runningCount,
-                    'strength_training_count' => $strengthTrainingCount,
-                    'push_up_count' => $pushUpCount,
-                    'total_count' => $walkingCount + $runningCount + $strengthTrainingCount + $pushUpCount,
                 ];
             })
             ->values();
@@ -196,11 +189,10 @@ class PersonalAdminController extends Controller
             'englishBooks' => $englishBooks,
             'totalBookReadingDuration' => $this->formatDuration(array_sum($englishBookMinutesById)),
             'exerciseStats' => [
-                'walking_count' => $exerciseLogs->where('activity', 'ウォーキング')->where('completed', true)->count(),
-                'running_count' => $exerciseLogs->where('activity', 'ランニング')->where('completed', true)->count(),
-                'strength_training_count' => $exerciseLogs->where('activity', '筋トレ')->where('completed', true)->count(),
                 'push_up_count' => $exerciseLogs->where('activity', '腕立て')->where('completed', true)->count(),
                 'push_up_repetitions' => (int) $exerciseLogs->where('activity', '腕立て')->where('completed', true)->sum('repetitions'),
+                'squat_count' => $exerciseLogs->where('activity', 'スクワット')->where('completed', true)->count(),
+                'squat_repetitions' => (int) $exerciseLogs->where('activity', 'スクワット')->where('completed', true)->sum('repetitions'),
                 'streak_count' => $exerciseStreak['count'],
                 'streak_until' => $exerciseStreak['until'],
             ],
@@ -337,8 +329,8 @@ class PersonalAdminController extends Controller
     {
         $validated = $request->validate([
             'exercised_on' => ['required', 'date_format:Y-m-d'],
-            'activity' => ['required', 'string', 'in:ウォーキング,ランニング,筋トレ,腕立て'],
-            'repetitions' => ['exclude_unless:activity,腕立て', 'required', 'integer', 'min:1', 'max:99999'],
+            'activity' => ['required', 'string', 'in:'.implode(',', self::EXERCISE_ACTIVITIES)],
+            'repetitions' => ['required', 'integer', 'min:1', 'max:99999'],
             'memo' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -351,7 +343,7 @@ class PersonalAdminController extends Controller
             ],
             [
                 'completed' => true,
-                'repetitions' => $validated['repetitions'] ?? null,
+                'repetitions' => $validated['repetitions'],
                 'memo' => $validated['memo'] ?? null,
             ],
         );

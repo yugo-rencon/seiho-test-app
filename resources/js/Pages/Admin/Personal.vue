@@ -1,6 +1,6 @@
 <script setup>
 import { Link, useForm } from "@inertiajs/vue3";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import PersonalToolsLayout from "@/Layouts/PersonalToolsLayout.vue";
 
 const props = defineProps({
@@ -31,11 +31,10 @@ const props = defineProps({
     exerciseStats: {
         type: Object,
         default: () => ({
-            walking_count: 0,
-            running_count: 0,
-            strength_training_count: 0,
             push_up_count: 0,
             push_up_repetitions: 0,
+            squat_count: 0,
+            squat_repetitions: 0,
             streak_count: 0,
             streak_until: null,
         }),
@@ -75,44 +74,18 @@ const learningSubcategories = [{ value: "E資格", label: "E資格" }];
 
 const exerciseActivities = [
     {
-        value: "ウォーキング",
-        label: "ウォーキング",
-        shortLabel: "walk",
-        accent: "bg-emerald-400",
-        activeClass: "bg-white text-emerald-950 shadow-sm ring-1 ring-emerald-100",
-        inactiveClass: "text-emerald-700 hover:bg-white/70 hover:text-emerald-900",
-        badgeClass: "bg-emerald-50 text-emerald-800",
-        cardClass: "border-emerald-100 bg-emerald-50/75 text-emerald-950",
-    },
-    {
-        value: "ランニング",
-        label: "ランニング",
-        shortLabel: "run",
-        accent: "bg-sky-400",
-        activeClass: "bg-white text-sky-950 shadow-sm ring-1 ring-sky-100",
-        inactiveClass: "text-sky-700 hover:bg-white/70 hover:text-sky-900",
-        badgeClass: "bg-sky-50 text-sky-800",
-        cardClass: "border-sky-100 bg-sky-50/75 text-sky-950",
-    },
-    {
-        value: "筋トレ",
-        label: "筋トレ",
-        shortLabel: "筋トレ",
-        accent: "bg-rose-400",
-        activeClass: "bg-white text-rose-950 shadow-sm ring-1 ring-rose-100",
-        inactiveClass: "text-rose-700 hover:bg-white/70 hover:text-rose-900",
-        badgeClass: "bg-rose-50 text-rose-800",
-        cardClass: "border-rose-100 bg-rose-50/75 text-rose-950",
-    },
-    {
         value: "腕立て",
-        label: "腕立て",
-        shortLabel: "腕立て",
+        statsKey: "push_up",
         accent: "bg-amber-400",
-        activeClass: "bg-white text-amber-950 shadow-sm ring-1 ring-amber-100",
-        inactiveClass: "text-amber-700 hover:bg-white/70 hover:text-amber-900",
         badgeClass: "bg-amber-50 text-amber-800",
         cardClass: "border-amber-100 bg-amber-50/75 text-amber-950",
+    },
+    {
+        value: "スクワット",
+        statsKey: "squat",
+        accent: "bg-emerald-400",
+        badgeClass: "bg-emerald-50 text-emerald-800",
+        cardClass: "border-emerald-100 bg-emerald-50/75 text-emerald-950",
     },
 ];
 const exerciseStartedOnLabel = "2026/07/21";
@@ -150,22 +123,13 @@ const studyLogForm = useForm({
     set_count: 1,
 });
 const deleteStudyLogForm = useForm({});
-const exerciseLogForm = useForm({
-    exercised_on: today,
-    activity: "ウォーキング",
-    repetitions: null,
-    memo: "",
-});
 const deleteExerciseLogForm = useForm({});
 const pendingDeleteLog = ref(null);
 const pendingDeleteDateLabel = ref("");
 const studyLogModalOpen = ref(false);
-const exerciseLogModalOpen = ref(false);
 const datePickerOpen = ref(false);
 const recordCalendarMonth = ref(today.slice(0, 7));
-const exerciseDatePickerOpen = ref(false);
-const exerciseRecordCalendarMonth = ref(today.slice(0, 7));
-const selectedExerciseMonth = ref(props.exerciseMonthlySummaries[0]?.month || today.slice(0, 7));
+const selectedExerciseMonth = ref(today.slice(0, 7));
 const selectedExerciseDay = ref(today);
 
 const formatDateLabel = (date) => {
@@ -263,27 +227,6 @@ const adjustStudyDate = (amount) => {
 
 const moveRecordCalendarMonth = (amount) => {
     recordCalendarMonth.value = moveMonth(recordCalendarMonth.value, amount);
-};
-
-const setExerciseDate = (date) => {
-    exerciseLogForm.exercised_on = date || today;
-    selectedExerciseDay.value = exerciseLogForm.exercised_on;
-    selectedExerciseMonth.value = exerciseLogForm.exercised_on.slice(0, 7);
-    exerciseRecordCalendarMonth.value = exerciseLogForm.exercised_on.slice(0, 7);
-    exerciseDatePickerOpen.value = false;
-};
-
-const openExerciseDatePicker = () => {
-    exerciseRecordCalendarMonth.value = String(exerciseLogForm.exercised_on || today).slice(0, 7);
-    exerciseDatePickerOpen.value = !exerciseDatePickerOpen.value;
-};
-
-const adjustExerciseDate = (amount) => {
-    setExerciseDate(addDays(exerciseLogForm.exercised_on, amount));
-};
-
-const moveExerciseRecordCalendarMonth = (amount) => {
-    exerciseRecordCalendarMonth.value = moveMonth(exerciseRecordCalendarMonth.value, amount);
 };
 
 const studyDateLabel = computed(() => {
@@ -424,14 +367,13 @@ const exerciseMonthOptions = computed(() => {
         label: summary.month_label,
     }));
 
-    if (!months.some((month) => month.value === today.slice(0, 7))) {
-        months.unshift({
-            value: today.slice(0, 7),
-            label: today.slice(0, 7).replace("-", "/"),
-        });
+    for (const month of new Set([today.slice(0, 7), selectedExerciseMonth.value])) {
+        if (!months.some(({ value }) => value === month)) {
+            months.push({ value: month, label: month.replace("-", "/") });
+        }
     }
 
-    return months;
+    return months.sort((a, b) => b.value.localeCompare(a.value));
 });
 
 const selectedCalendarMonthIndex = computed(() => {
@@ -466,8 +408,7 @@ const setExerciseMonth = (month) => {
     const firstDayInMonth = Object.keys(props.exerciseLogsByDay)
         .sort()
         .find((day) => day.startsWith(month));
-    selectedExerciseDay.value = firstDayInMonth || `${month}-01`;
-    exerciseLogForm.exercised_on = selectedExerciseDay.value;
+    selectedExerciseDay.value = month === today.slice(0, 7) ? today : firstDayInMonth || `${month}-01`;
 };
 
 const moveExerciseMonth = (amount) => {
@@ -548,28 +489,6 @@ const recordCalendarCells = computed(() => {
     return fillCalendarTrailingCells(cells, "record-calendar");
 });
 
-const exerciseRecordCalendarCells = computed(() => {
-    const [year, month] = exerciseRecordCalendarMonth.value.split("-").map(Number);
-    const firstDate = new Date(Date.UTC(year, month - 1, 1));
-    const lastDate = new Date(Date.UTC(year, month, 0));
-    const cells = [];
-
-    for (let i = 0; i < firstDate.getUTCDay(); i += 1) {
-        cells.push({ key: `exercise-record-empty-${i}`, empty: true });
-    }
-
-    for (let day = 1; day <= lastDate.getUTCDate(); day += 1) {
-        const date = formatDateParts(year, month, day);
-        cells.push({
-            key: `exercise-record-${date}`,
-            date,
-            day,
-        });
-    }
-
-    return fillCalendarTrailingCells(cells, "exercise-record-calendar");
-});
-
 const submitStudyLog = () => {
     studyLogForm.post(route("admin.personal.studyLogs.store"), {
         preserveScroll: true,
@@ -582,23 +501,6 @@ const submitStudyLog = () => {
                 set_count: studyLogForm.set_count,
             });
             studyLogModalOpen.value = false;
-        },
-    });
-};
-
-const submitExerciseLog = () => {
-    exerciseLogForm.post(route("admin.personal.exerciseLogs.store"), {
-        preserveScroll: true,
-        onSuccess: () => {
-            selectedExerciseDay.value = exerciseLogForm.exercised_on;
-            selectedExerciseMonth.value = exerciseLogForm.exercised_on.slice(0, 7);
-            exerciseLogForm.defaults({
-                exercised_on: exerciseLogForm.exercised_on,
-                activity: exerciseLogForm.activity,
-                memo: "",
-            });
-            exerciseLogForm.memo = "";
-            exerciseLogModalOpen.value = false;
         },
     });
 };
@@ -641,31 +543,54 @@ const closeStudyLogModal = () => {
     }
 };
 
-const selectExerciseDay = (date) => {
-    selectedExerciseDay.value = date;
-    exerciseLogForm.exercised_on = date;
-};
+const exerciseEntries = exerciseActivities.map((activity) => {
+    const log = computed(() => selectedExerciseDayLogs.value.find((entry) => entry.activity === activity.value));
+    const form = useForm({
+        exercised_on: selectedExerciseDay.value,
+        activity: activity.value,
+        repetitions: null,
+        memo: "",
+    });
+    const saved = ref(false);
 
-const loadExerciseRepetitions = () => {
-    const existing = selectedExerciseDayLogs.value.find((log) => log.activity === exerciseLogForm.activity);
-    exerciseLogForm.repetitions = existing?.repetitions ?? null;
-    exerciseLogForm.clearErrors("repetitions");
-};
-watch([() => exerciseLogForm.activity, () => exerciseLogForm.exercised_on], loadExerciseRepetitions);
+    watch([selectedExerciseDay, () => log.value?.id, () => log.value?.repetitions, () => log.value?.memo], () => {
+        form.exercised_on = selectedExerciseDay.value;
+        form.repetitions = log.value?.repetitions ?? null;
+        form.memo = log.value?.memo ?? "";
+        form.clearErrors();
+        saved.value = false;
+    }, { immediate: true });
 
-const openExerciseLogModal = (date = selectedExerciseDay.value) => {
-    selectExerciseDay(date || today);
-    loadExerciseRepetitions();
-    exerciseLogModalOpen.value = true;
-};
+    return { activity, log, form, saved };
+});
 
-const closeExerciseLogModal = () => {
-    if (!exerciseLogForm.processing) {
-        exerciseLogModalOpen.value = false;
+const exerciseBusy = computed(() => deleteExerciseLogForm.processing || exerciseEntries.some(({ form }) => form.processing));
+
+const submitExerciseLog = ({ form, saved }) => {
+    if (exerciseBusy.value) {
+        return;
     }
+
+    form.post(route("admin.personal.exerciseLogs.store"), {
+        preserveScroll: true,
+        onSuccess: async () => {
+            await nextTick();
+            saved.value = true;
+        },
+    });
+};
+
+const adjustExerciseRepetitions = ({ form, saved }, amount) => {
+    form.repetitions = Math.min(99999, Math.max(1, (Number(form.repetitions) || 0) + amount));
+    saved.value = false;
+    form.clearErrors("repetitions");
 };
 
 const deleteExerciseLog = (log) => {
+    if (exerciseBusy.value) {
+        return;
+    }
+
     deleteExerciseLogForm.delete(route("admin.personal.exerciseLogs.delete", log.id), {
         preserveScroll: true,
     });
@@ -713,23 +638,23 @@ const deleteStudyLog = () => {
                 </button>
             </nav>
 
-            <div v-if="activeTab === 'english' || activeTab === 'learning'">
-                <div class="mb-5 inline-flex rounded-xl border border-gray-200 bg-gray-100/80 p-1 text-xs font-bold shadow-inner">
+            <div v-if="activeTab === 'english' || activeTab === 'learning'" :class="{ 'glass-background study-glass rounded-[2rem] p-3 sm:p-6': activeTab === 'english' }">
+                <div class="mb-5 study-control-group inline-flex rounded-xl border border-gray-200 bg-gray-100/80 p-1 text-xs font-bold shadow-inner">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
                         v-show="activeTab === 'english' || tab.key !== 'books'"
                         type="button"
-                        class="rounded-lg px-3 py-2 transition sm:px-5"
-                        :class="activeStudyTab === tab.key ? 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-white/70 hover:text-gray-700'"
+                        class="study-pill rounded-lg px-3 py-2 transition sm:px-5"
+                        :class="activeTab === 'english' && activeStudyTab === tab.key ? 'glass-selected text-indigo-950' : activeStudyTab === tab.key ? 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-200' : 'text-gray-500 hover:bg-white/70 hover:text-gray-700'"
                         @click="activeStudyTab = tab.key"
                     >
                         {{ tab.label }}
                     </button>
                 </div>
 
-                <section v-if="activeStudyTab === 'record'" class="mb-5 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-4">
-                    <div class="rounded-xl border p-3" :class="currentStudyTheme.colorClass">
+                <section v-if="activeStudyTab === 'record'" class="study-panel mb-5 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-4">
+                    <div class="study-card rounded-xl border p-3" :class="currentStudyTheme.colorClass">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <p class="text-[11px] font-bold" :class="currentStudyTheme.labelClass">{{ currentStudyTheme.totalLabel }}</p>
                             <p class="text-xl font-bold">{{ currentStudyTheme.duration }}</p>
@@ -744,7 +669,7 @@ const deleteStudyLog = () => {
 
                     <div class="mt-4">
                         <h2 class="text-sm font-bold text-gray-900">月別{{ currentStudyTheme.label }}時間</h2>
-                        <div class="mt-2 overflow-auto rounded-lg border border-gray-100">
+                        <div class="study-table mt-2 overflow-auto rounded-lg border border-gray-100">
                             <table class="w-full table-fixed divide-y divide-gray-100 text-[10px] sm:text-sm">
                                 <colgroup>
                                     <col class="w-[34%] sm:w-auto" />
@@ -769,9 +694,9 @@ const deleteStudyLog = () => {
                     </div>
                 </section>
 
-                <section v-if="activeStudyTab === 'daily'" class="mb-6 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-5">
+                <section v-if="activeStudyTab === 'daily'" class="study-panel mb-6 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-5">
                     <div class="sm:flex sm:justify-end">
-                        <div class="grid grid-cols-[2.75rem_1fr_2.75rem] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm sm:w-[22rem]">
+                        <div class="study-month grid grid-cols-[2.75rem_1fr_2.75rem] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm sm:w-[22rem]">
                             <button
                                 type="button"
                                 class="border-r border-gray-200 bg-gray-50 px-2 py-2 text-sm font-bold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
@@ -791,7 +716,7 @@ const deleteStudyLog = () => {
                         </div>
                     </div>
 
-                    <div class="mt-3 overflow-hidden rounded-lg border border-gray-100">
+                    <div class="study-calendar mt-3 overflow-hidden rounded-lg border border-gray-100">
                         <div class="grid grid-cols-7 bg-gray-50 text-center text-[10px] font-semibold text-gray-500 sm:text-xs">
                             <div v-for="dayName in ['日', '月', '火', '水', '木', '金', '土']" :key="dayName" class="py-2">
                                 {{ dayName }}
@@ -799,7 +724,7 @@ const deleteStudyLog = () => {
                         </div>
                         <div class="grid grid-cols-7 divide-x divide-y divide-gray-100 bg-white text-[10px] sm:text-xs">
                             <div v-for="cell in calendarCells" :key="cell.key" class="h-[3.75rem] p-0.5 sm:h-[4.5rem] sm:p-1.5" :class="[cell.empty ? 'bg-gray-50/60' : 'bg-white', selectedCalendarDay === cell.date ? 'bg-gray-100 shadow-[inset_0_0_0_1px_rgba(107,114,128,0.28)]' : '']">
-                                <button v-if="!cell.empty" type="button" class="flex h-full w-full flex-col items-start justify-start overflow-hidden rounded text-left transition hover:bg-gray-50" @click="openStudyLogModal(cell.date)">
+                                <button v-if="!cell.empty" type="button" class="study-day flex h-full w-full flex-col items-start justify-start overflow-hidden rounded text-left transition hover:bg-gray-50" :class="{ 'glass-selected': activeTab === 'english' && selectedCalendarDay === cell.date }" @click="openStudyLogModal(cell.date)">
                                     <div class="w-full text-xs font-bold text-gray-800 sm:text-sm">{{ cell.day }}</div>
                                     <div v-if="cell.summary" class="mt-0.5 w-full space-y-0.5">
                                         <div v-if="currentStudyCategory === '英語' && cell.summary.english_sets > 0" class="whitespace-nowrap rounded bg-orange-50 px-1 py-0 text-left text-[9px] font-semibold leading-4 text-orange-900 sm:text-xs">英語 {{ cell.summary.english_sets }}</div>
@@ -810,17 +735,17 @@ const deleteStudyLog = () => {
                         </div>
                     </div>
 
-                    <div class="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                    <div class="study-card mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
                         <div class="flex items-center justify-between gap-3">
                             <h3 class="text-sm font-bold text-gray-900">{{ selectedDayLabel }}</h3>
                             <div class="flex items-center gap-3">
                                 <p class="text-xs font-semibold text-gray-500">{{ selectedCurrentStudyDayLogs.length }}件</p>
-                                <button type="button" class="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-gray-700" @click="openStudyLogModal()">記録を追加</button>
+                                <button type="button" class="study-action rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-gray-700" @click="openStudyLogModal()">記録を追加</button>
                             </div>
                         </div>
 
                         <div v-if="studyLogModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-5 sm:p-6" @click.self="closeStudyLogModal">
-                            <form class="max-h-[calc(100dvh-2.5rem)] w-full overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-w-2xl sm:p-6" @submit.prevent="submitStudyLog">
+                            <form class="study-dialog max-h-[calc(100dvh-2.5rem)] w-full overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-w-2xl sm:p-6" @submit.prevent="submitStudyLog">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <p class="text-[11px] font-bold uppercase tracking-[0.16em]" :class="currentStudyTheme.labelClass">Study log</p>
@@ -886,7 +811,7 @@ const deleteStudyLog = () => {
 
                                     <div class="block">
                                         <span class="text-[11px] font-bold text-gray-500">セット数</span>
-                                        <div class="mt-1 flex overflow-hidden rounded-lg border border-gray-200 shadow-sm">
+                                        <div class="study-stepper mt-1 flex overflow-hidden rounded-lg border border-gray-200 shadow-sm">
                                             <button
                                                 type="button"
                                                 class="w-9 border-r border-gray-200 bg-gray-50 text-base font-semibold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
@@ -910,8 +835,8 @@ const deleteStudyLog = () => {
                                                 v-for="count in [2, 4, 6, 8, 10]"
                                                 :key="count"
                                                 type="button"
-                                                class="rounded-md border px-2 py-1.5 text-xs font-semibold transition"
-                                                :class="studyLogForm.set_count === count ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
+                                                class="study-pill rounded-md border px-2 py-1.5 text-xs font-semibold transition"
+                                                :class="activeTab === 'english' && studyLogForm.set_count === count ? 'glass-selected text-indigo-950' : studyLogForm.set_count === count ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
                                                 @click="setStudySetCount(count)"
                                             >
                                                 {{ count }}
@@ -928,7 +853,7 @@ const deleteStudyLog = () => {
                                     <div class="flex items-end">
                                         <button
                                             type="submit"
-                                            class="inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
+                                            class="study-action inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
                                             :disabled="studyLogForm.processing"
                                         >
                                             {{ studyLogForm.processing ? "保存中" : "保存" }}
@@ -944,7 +869,7 @@ const deleteStudyLog = () => {
                         </div>
 
                         <div v-if="selectedCurrentStudyDayLogs.length > 0" class="mt-3 space-y-2">
-                            <div v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-white px-3 py-2">
+                            <div v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="study-card flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-white px-3 py-2">
                                 <div>
                                     <p class="text-sm font-bold" :class="log.category === '英語' ? 'text-orange-900' : 'text-sky-900'">{{ displayStudyLogLabel(log) }} {{ log.set_count }}セット</p>
                                     <p class="mt-0.5 text-xs text-gray-500">{{ log.duration }}</p>
@@ -962,71 +887,72 @@ const deleteStudyLog = () => {
                         <p v-else class="mt-3 text-sm text-gray-500">この日の記録はありません。</p>
                     </div>
                 </section>
+
+                <section v-if="activeTab === 'english' && activeStudyTab === 'books'" class="glass-panel mb-6 min-w-0 rounded-3xl p-3 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-gray-900">洋書の読書時間</h2>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <Link :href="route('admin.englishBooks.index')" class="inline-flex items-center justify-center rounded-full border border-violet-100 bg-white/60 px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-50"> 本棚を見る </Link>
+                            <Link :href="route('admin.englishBooks.catalog')" class="inline-flex items-center justify-center rounded-full border border-gray-200 bg-white/60 px-3 py-2 text-xs font-bold text-gray-600 transition hover:bg-gray-50"> 本を追加 </Link>
+                        </div>
+                    </div>
+
+                    <div class="study-card mt-4 px-4 py-4">
+                        <p class="text-xs font-bold text-gray-500">洋書の累計読書時間</p>
+                        <p class="mt-1 break-words text-2xl font-bold tabular-nums text-violet-950">{{ totalBookReadingDuration }}</p>
+                        <p class="mt-1 text-[11px] text-gray-500">読了した本も含む、全期間の読書時間</p>
+                    </div>
+                    <h3 class="mt-5 text-sm font-bold text-gray-700">読書中の本</h3>
+
+                    <div v-if="readingEnglishBooks.length > 0" class="mt-4 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+                        <article v-for="book in readingEnglishBooks" :key="book.english_book_id" class="study-card min-w-0 p-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <p class="break-words text-sm font-bold text-gray-900 [overflow-wrap:anywhere]">{{ book.title }}</p>
+                                    <p v-if="book.author" class="mt-0.5 break-words text-xs text-gray-400 [overflow-wrap:anywhere]">{{ book.author }}</p>
+                                </div>
+                                <span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ring-1" :class="englishBookStatusClass(book.status)">
+                                    {{ book.status_label }}
+                                </span>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-end justify-between gap-3">
+                                <div>
+                                    <p class="text-[11px] font-bold text-gray-400">読書時間</p>
+                                    <p class="mt-1 text-lg font-black text-orange-950">{{ book.total_duration }}</p>
+                                </div>
+                                <p class="text-[11px] font-semibold text-gray-400">{{ book.log_count }}回記録</p>
+                            </div>
+                            <p class="mt-2 text-[11px] leading-5 text-gray-500">開始 {{ formatBookDateLabel(book.started_on) }} / 読了 {{ formatBookDateLabel(book.finished_on) }}</p>
+                            <button v-if="book.status === 'reading'" type="button" class="mt-3 inline-flex w-full items-center justify-center rounded-full border border-violet-100 bg-violet-50/60 px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-100" @click="recordWithEnglishBook(book.english_book_id)">
+                                この本で記録
+                            </button>
+                        </article>
+                    </div>
+                    <div v-else class="mt-4 rounded-lg border border-dashed border-violet-100 bg-white px-3 py-3 text-sm text-gray-500">
+                        読書中の本はありません。本棚で読書状況を「読書中」にすると表示されます。
+                        <Link :href="route('admin.englishBooks.index')" class="ml-2 font-bold text-violet-700 hover:text-violet-900"> 本棚を見る </Link>
+                    </div>
+                </section>
             </div>
 
-            <section v-if="activeTab === 'english' && activeStudyTab === 'books'" class="mb-6 min-w-0 rounded-xl border border-violet-100 bg-gradient-to-br from-violet-50/80 via-white to-gray-50 p-3 shadow-sm sm:p-5">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-bold text-gray-900">洋書の読書時間</h2>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <Link :href="route('admin.englishBooks.index')" class="inline-flex items-center justify-center rounded-lg border border-violet-100 bg-white px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-50"> 本棚を見る </Link>
-                        <Link :href="route('admin.englishBooks.catalog')" class="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 transition hover:bg-gray-50"> 本を追加 </Link>
-                    </div>
-                </div>
-
-                <div class="mt-4 rounded-xl border border-violet-100 bg-white px-4 py-4">
-                    <p class="text-xs font-bold text-gray-500">洋書の累計読書時間</p>
-                    <p class="mt-1 break-words text-2xl font-bold tabular-nums text-violet-950">{{ totalBookReadingDuration }}</p>
-                    <p class="mt-1 text-[11px] text-gray-500">読了した本も含む、全期間の読書時間</p>
-                </div>
-                <h3 class="mt-5 text-sm font-bold text-gray-700">読書中の本</h3>
-
-                <div v-if="readingEnglishBooks.length > 0" class="mt-4 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-                    <article v-for="book in readingEnglishBooks" :key="book.english_book_id" class="min-w-0 rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0 flex-1">
-                                <p class="break-words text-sm font-bold text-gray-900 [overflow-wrap:anywhere]">{{ book.title }}</p>
-                                <p v-if="book.author" class="mt-0.5 break-words text-xs text-gray-400 [overflow-wrap:anywhere]">{{ book.author }}</p>
-                            </div>
-                            <span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ring-1" :class="englishBookStatusClass(book.status)">
-                                {{ book.status_label }}
-                            </span>
-                        </div>
-                        <div class="mt-3 flex flex-wrap items-end justify-between gap-3">
-                            <div>
-                                <p class="text-[11px] font-bold text-gray-400">読書時間</p>
-                                <p class="mt-1 text-lg font-black text-orange-950">{{ book.total_duration }}</p>
-                            </div>
-                            <p class="text-[11px] font-semibold text-gray-400">{{ book.log_count }}回記録</p>
-                        </div>
-                        <p class="mt-2 text-[11px] leading-5 text-gray-500">開始 {{ formatBookDateLabel(book.started_on) }} / 読了 {{ formatBookDateLabel(book.finished_on) }}</p>
-                        <button v-if="book.status === 'reading'" type="button" class="mt-3 inline-flex w-full items-center justify-center rounded-lg border border-violet-100 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-100" @click="recordWithEnglishBook(book.english_book_id)">
-                            この本で記録
-                        </button>
-                    </article>
-                </div>
-                <div v-else class="mt-4 rounded-lg border border-dashed border-violet-100 bg-white px-3 py-3 text-sm text-gray-500">
-                    読書中の本はありません。本棚で読書状況を「読書中」にすると表示されます。
-                    <Link :href="route('admin.englishBooks.index')" class="ml-2 font-bold text-violet-700 hover:text-violet-900"> 本棚を見る </Link>
-                </div>
-            </section>
-
-            <div v-if="activeTab === 'exercise'">
-                <div class="mb-4 grid grid-cols-2 overflow-hidden rounded-lg border border-gray-200 bg-white text-xs font-semibold shadow-sm sm:flex sm:w-fit">
+            <div v-if="activeTab === 'exercise'" class="glass-background space-y-4 rounded-[2rem] p-3 sm:p-6">
+                <div class="glass-panel grid grid-cols-2 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit">
                     <button
                         v-for="tab in exerciseTabs"
                         :key="tab.key"
                         type="button"
-                        class="border-r border-gray-200 px-2 py-2 transition last:border-r-0 sm:px-5"
-                        :class="activeExerciseTab === tab.key ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'"
+                        class="rounded-full px-5 py-2 transition"
+                        :class="activeExerciseTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
+                        :aria-pressed="activeExerciseTab === tab.key"
                         @click="activeExerciseTab = tab.key"
                     >
                         {{ tab.label }}
                     </button>
                 </div>
 
-                <section v-if="activeExerciseTab === 'summary'" class="mb-5 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-4">
+                <section v-if="activeExerciseTab === 'summary'" class="glass-panel rounded-3xl p-4 sm:p-5">
                     <div class="mb-3 flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-gray-900">
                         <p class="text-[11px] font-bold text-gray-500">開始日</p>
                         <p class="text-sm font-bold">{{ exerciseStartedOnLabel }}</p>
@@ -1041,60 +967,51 @@ const deleteStudyLog = () => {
                         </div>
                     </div>
                     <div class="grid gap-2 sm:grid-cols-2">
-                        <div class="flex items-center justify-between rounded-lg border px-3 py-2" :class="exerciseActivities[0].cardClass">
-                            <p class="text-[11px] font-bold">ウォーキング</p>
-                            <p class="text-sm font-bold">{{ exerciseStats.walking_count }}日</p>
-                        </div>
-                        <div class="flex items-center justify-between rounded-lg border px-3 py-2" :class="exerciseActivities[1].cardClass">
-                            <p class="text-[11px] font-bold">ランニング</p>
-                            <p class="text-sm font-bold">{{ exerciseStats.running_count }}日</p>
-                        </div>
-                        <div class="flex items-center justify-between rounded-lg border px-3 py-2" :class="exerciseActivities[2].cardClass">
-                            <p class="text-[11px] font-bold">筋トレ</p>
-                            <p class="text-sm font-bold">{{ exerciseStats.strength_training_count }}日</p>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2" :class="exerciseActivities[3].cardClass">
-                            <p class="text-[11px] font-bold">腕立て</p>
-                            <p class="text-sm font-bold">{{ exerciseStats.push_up_count || 0 }}日・累計 {{ (exerciseStats.push_up_repetitions || 0).toLocaleString() }}回</p>
+                        <div v-for="activity in exerciseActivities" :key="activity.value" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2" :class="activity.cardClass">
+                            <p class="text-[11px] font-bold">{{ activity.value }}</p>
+                            <p class="text-sm font-bold">{{ exerciseStats[`${activity.statsKey}_count`] || 0 }}日・累計 {{ (exerciseStats[`${activity.statsKey}_repetitions`] || 0).toLocaleString() }}回</p>
                         </div>
                     </div>
                 </section>
 
-                <section v-if="activeExerciseTab === 'daily'" class="mb-6 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-5">
-                    <div class="sm:flex sm:justify-end">
-                        <div class="grid grid-cols-[2.75rem_1fr_2.75rem] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm sm:w-[22rem]">
+                <section v-if="activeExerciseTab === 'daily'" class="space-y-4">
+                    <div class="glass-panel flex justify-center rounded-full p-1 sm:mx-auto sm:w-fit">
+                        <div class="grid w-full grid-cols-[2.75rem_1fr_2.75rem] gap-1 sm:w-64">
                             <button
                                 type="button"
-                                class="border-r border-gray-200 bg-gray-50 px-2 py-2 text-sm font-bold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                                :disabled="selectedExerciseMonthIndex >= exerciseMonthOptions.length - 1"
+                                class="rounded-full py-2 text-sm font-bold text-slate-700 hover:bg-white/60 disabled:opacity-40"
+                                :disabled="exerciseBusy || selectedExerciseMonthIndex >= exerciseMonthOptions.length - 1"
                                 @click="moveExerciseMonth(1)"
                             >
                                 前
                             </button>
-                            <select :value="selectedExerciseMonth" class="border-0 py-2 text-center text-sm font-bold text-gray-900 shadow-none focus:border-0 focus:ring-0" @change="setExerciseMonth($event.target.value)">
+                            <select :value="selectedExerciseMonth" aria-label="表示する月" :disabled="exerciseBusy" class="rounded-full border-0 bg-white/40 py-2 text-center text-sm font-bold text-slate-900" @change="setExerciseMonth($event.target.value)">
                                 <option v-for="month in exerciseMonthOptions" :key="month.value" :value="month.value">
                                     {{ month.label }}
                                 </option>
                             </select>
-                            <button type="button" class="border-l border-gray-200 bg-gray-50 px-2 py-2 text-sm font-bold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300" :disabled="selectedExerciseMonthIndex <= 0" @click="moveExerciseMonth(-1)">
+                            <button type="button" class="rounded-full py-2 text-sm font-bold text-slate-700 hover:bg-white/60 disabled:opacity-40" :disabled="exerciseBusy || selectedExerciseMonthIndex <= 0" @click="moveExerciseMonth(-1)">
                                 次
                             </button>
                         </div>
                     </div>
 
-                    <div class="mt-3 overflow-hidden rounded-lg border border-gray-100">
-                        <div class="grid grid-cols-7 bg-gray-50 text-center text-[10px] font-semibold text-gray-500 sm:text-xs">
+                    <div class="glass-panel overflow-hidden rounded-3xl p-1.5 sm:p-3">
+                        <div class="grid grid-cols-7 text-center text-[10px] font-semibold text-gray-500 sm:text-xs">
                             <div v-for="dayName in ['日', '月', '火', '水', '木', '金', '土']" :key="`exercise-${dayName}`" class="py-2">
                                 {{ dayName }}
                             </div>
                         </div>
-                        <div class="grid grid-cols-7 divide-x divide-y divide-gray-100 bg-white text-[10px] sm:text-xs">
-                            <div v-for="cell in exerciseCalendarCells" :key="cell.key" class="h-[3.75rem] p-0.5 sm:h-[4.5rem] sm:p-1.5" :class="[cell.empty ? 'bg-gray-50/60' : 'bg-white', selectedExerciseDay === cell.date ? 'bg-gray-100 shadow-[inset_0_0_0_1px_rgba(107,114,128,0.28)]' : '']">
-                                <button v-if="!cell.empty" type="button" class="flex h-full w-full flex-col items-start justify-start overflow-hidden rounded text-left transition hover:bg-gray-50" @click="openExerciseLogModal(cell.date)">
+                        <div class="grid grid-cols-7 gap-0.5 sm:gap-1 text-[10px] sm:text-xs">
+                            <div v-for="cell in exerciseCalendarCells" :key="cell.key" class="h-[3.5rem] min-w-0 sm:h-[4.5rem]">
+                                <button v-if="!cell.empty" type="button" class="flex h-full w-full flex-col items-start overflow-hidden rounded-xl bg-white/30 p-1 text-left transition hover:bg-white/75 sm:p-2"
+                                    :class="{ 'glass-selected': selectedExerciseDay === cell.date }"
+                                    :aria-pressed="selectedExerciseDay === cell.date" :aria-current="cell.date === today ? 'date' : undefined"
+                                    :disabled="exerciseBusy" @click="selectedExerciseDay = cell.date">
                                     <div class="w-full text-xs font-bold text-gray-800 sm:text-sm">{{ cell.day }}</div>
                                     <div v-if="cell.logs.length > 0" class="mt-0.5 w-full space-y-0.5">
-                                        <div v-for="log in cell.logs" :key="`exercise-cell-${log.id}`" class="w-full truncate rounded px-0.5 py-0 text-left text-[7px] font-semibold leading-4 sm:px-1 sm:text-xs" :class="exerciseActivityByValue[log.activity]?.badgeClass || 'bg-gray-50 text-gray-700'">
-                                            {{ log.activity }}<span v-if="log.repetitions"> {{ log.repetitions }}回</span>
+                                        <div v-for="log in cell.logs" :key="`exercise-cell-${log.id}`" :title="`${log.activity} ${log.repetitions ?? ''}回`" class="w-full truncate rounded px-0.5 py-0 text-left text-[8px] font-semibold leading-4 sm:px-1 sm:text-xs" :class="exerciseActivityByValue[log.activity]?.badgeClass || 'bg-gray-50 text-gray-700'">
+                                            <span :class="{ 'hidden sm:inline': log.repetitions }">{{ log.activity }}</span><span v-if="log.repetitions"> {{ log.repetitions }}回</span>
                                         </div>
                                     </div>
                                 </button>
@@ -1102,78 +1019,38 @@ const deleteStudyLog = () => {
                         </div>
                     </div>
 
-                    <div class="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
-                        <div class="flex items-center justify-between gap-3">
-                            <h3 class="text-sm font-bold text-gray-900">{{ selectedExerciseDay.replaceAll("-", "/") }}</h3>
-                            <div class="flex items-center gap-3">
-                                <p class="text-xs font-semibold text-gray-500">{{ selectedExerciseDayLogs.length }}件</p>
-                                <button type="button" class="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-gray-700" @click="openExerciseLogModal()">記録を追加</button>
-                            </div>
-                        </div>
+                    <div class="px-1">
+                        <h3 class="text-lg font-bold text-slate-900">{{ formatDateLabel(selectedExerciseDay) }}の記録</h3>
+                        <p class="text-xs text-slate-600">種目ごとに、その日の合計回数を保存します。</p>
+                    </div>
 
-                        <div v-if="exerciseLogModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-5 sm:p-6" @click.self="closeExerciseLogModal">
-                            <form class="max-h-[calc(100dvh-2.5rem)] w-full overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-w-lg sm:p-6" @submit.prevent="submitExerciseLog">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-600">Exercise log</p>
-                                        <h3 class="mt-1 text-lg font-black text-gray-900">{{ selectedExerciseDay.replaceAll("-", "/") }}に運動を記録</h3>
-                                    </div>
-                                    <button type="button" class="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700" aria-label="閉じる" @click="closeExerciseLogModal">
-                                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
-                                    </button>
-                                </div>
-                                <div class="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 shadow-sm">
-                                    <button
-                                        v-for="activity in exerciseActivities"
-                                        :key="activity.value"
-                                        type="button"
-                                        class="flex items-center justify-center gap-1.5 rounded-md px-0.5 py-2 text-[10px] font-bold leading-tight transition focus:outline-none focus:ring-2 focus:ring-gray-300 sm:px-3 sm:text-sm"
-                                        :class="exerciseLogForm.activity === activity.value ? activity.activeClass : activity.inactiveClass"
-                                        @click="exerciseLogForm.activity = activity.value"
-                                    >
-                                        <span class="hidden h-2 w-2 rounded-full min-[390px]:inline-block" :class="activity.accent"></span>
-                                        {{ activity.label }}
-                                    </button>
-                                </div>
-                                <div v-if="exerciseLogForm.activity === '腕立て'" class="mt-4">
-                                    <label for="exercise-repetitions" class="block text-sm font-bold text-gray-700">腕立ての回数</label>
-                                    <div class="mt-2 flex items-center gap-2">
-                                        <input id="exercise-repetitions" v-model.number="exerciseLogForm.repetitions" type="number" min="1" max="99999" step="1" inputmode="numeric" required class="min-w-0 w-full rounded-lg border-gray-200 text-lg font-semibold focus:border-amber-400 focus:ring-amber-200" placeholder="" />
-                                        <span class="text-sm font-semibold text-gray-600">回</span>
-                                    </div>
-                                    <p class="mt-2 text-xs leading-5 text-gray-500">その日の合計回数を入力します。同じ日の保存は上書きになります。</p>
-                                    <p v-if="exerciseLogForm.errors.repetitions" class="mt-1 text-xs text-rose-600">{{ exerciseLogForm.errors.repetitions }}</p>
-                                </div>
-                                <span v-if="exerciseLogForm.errors.activity" class="mt-1 block text-xs text-rose-600">
-                                    {{ exerciseLogForm.errors.activity }}
-                                </span>
-                                <span v-if="exerciseLogForm.errors.exercised_on" class="mt-1 block text-xs text-rose-600">
-                                    {{ exerciseLogForm.errors.exercised_on }}
-                                </span>
-                                <button
-                                    type="submit"
-                                    class="mt-2 inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-                                    :disabled="exerciseLogForm.processing"
-                                >
-                                    {{ exerciseLogForm.processing ? "保存中" : exerciseLogForm.activity === "腕立て" ? "回数を保存" : "実施で保存" }}
-                                </button>
-                            </form>
-                        </div>
-
-                        <div v-if="selectedExerciseDayLogs.length > 0" class="mt-3 space-y-2">
-                            <div v-for="log in selectedExerciseDayLogs" :key="`exercise-log-${log.id}`" class="flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-white px-3 py-2">
-                                <p class="text-sm font-bold text-gray-900">{{ log.activity }}<span v-if="log.repetitions"> {{ log.repetitions }}回</span></p>
-                                <button
-                                    type="button"
-                                    class="rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                                    :disabled="deleteExerciseLogForm.processing"
-                                    @click="deleteExerciseLog(log)"
-                                >
-                                    削除
-                                </button>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <form v-for="entry in exerciseEntries" :key="entry.activity.value" class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitExerciseLog(entry)">
+                            <div class="flex items-center justify-between gap-2">
+                                <label :for="`exercise-${entry.activity.statsKey}`" class="flex items-center gap-2 font-bold text-slate-900">
+                                    <span class="h-2.5 w-2.5 rounded-full" :class="entry.activity.accent"></span>
+                                    {{ entry.activity.value }}
+                                </label>
+                                <p class="text-xs font-medium text-slate-600" role="status">
+                                    {{ entry.saved.value ? "保存しました" : entry.log.value ? "記録済み" : "未記録" }}
+                                </p>
                             </div>
-                        </div>
-                        <p v-else class="mt-3 text-sm text-gray-500">この日の運動記録はありません。</p>
+                            <fieldset :disabled="exerciseBusy" class="mt-3">
+                                <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
+                                    <button type="button" class="glass-control" :aria-label="`${entry.activity.value}を1回減らす`" :disabled="!(entry.form.repetitions > 1)" @click="adjustExerciseRepetitions(entry, -1)">−</button>
+                                    <input :id="`exercise-${entry.activity.statsKey}`" v-model.number="entry.form.repetitions" type="number" inputmode="numeric" min="1" max="99999" step="1" required placeholder="回数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900 placeholder:text-sm placeholder:text-slate-500" @input="entry.saved.value = false" />
+                                    <button type="button" class="glass-control" :aria-label="`${entry.activity.value}を1回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 1)">＋</button>
+                                </div>
+                                <div class="mt-3 flex items-center gap-2">
+                                    <button type="button" class="glass-control px-3 text-xs" :aria-label="`${entry.activity.value}を5回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 5)">+5回</button>
+                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                        {{ entry.form.processing ? "保存中" : entry.log.value ? "更新" : "保存" }}
+                                    </button>
+                                    <button v-if="entry.log.value" type="button" class="min-h-[2.75rem] rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :aria-label="`${entry.activity.value}の記録を削除`" @click="deleteExerciseLog(entry.log.value)">削除</button>
+                                </div>
+                            </fieldset>
+                            <p v-for="(error, field) in entry.form.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
+                        </form>
                     </div>
                 </section>
             </div>
@@ -1202,3 +1079,119 @@ const deleteStudyLog = () => {
         </div>
     </PersonalToolsLayout>
 </template>
+
+<style scoped>
+.glass-background {
+    background:
+        radial-gradient(ellipse at 9% 5%, #d4f9f1 0%, transparent 55%),
+        radial-gradient(ellipse at 93% 36%, #e7d9ff 0%, transparent 66%),
+        linear-gradient(145deg, #e3efff, #f0f5ff 68%, #d5f3fa);
+}
+
+.study-glass .study-panel,
+.study-glass .study-card,
+.study-glass .study-month,
+.study-glass .study-control-group,
+.glass-panel,
+.glass-selected,
+.glass-control {
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.77), rgba(255, 255, 255, 0.27));
+    box-shadow: inset 0 1px 1px #fff, 0 8px 22px rgba(46, 59, 114, 0.09);
+}
+
+.glass-panel {
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+}
+
+.glass-selected {
+    background: linear-gradient(155deg, #fff, #dfe5ff);
+    box-shadow: inset 0 1px 1px #fff, 0 0 0 1px #959ddd, 0 3px 9px #7887bd40;
+}
+
+.glass-control {
+    min-height: 2.75rem;
+    border-radius: 9999px;
+    color: #273460;
+    font-weight: 700;
+}
+
+.glass-save {
+    background: linear-gradient(160deg, #4d56a8, #323b83);
+    box-shadow: inset 0 1px 1px #ffffff80, 0 4px 10px #353d8540;
+}
+
+.glass-control:hover:not(:disabled),
+.glass-save:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.glass-control:disabled,
+.glass-save:disabled {
+    opacity: 0.55;
+}
+
+.study-glass .study-panel,
+.study-glass .study-dialog {
+    border-radius: 1.5rem;
+}
+
+.study-glass .study-card,
+.study-glass .study-table,
+.study-glass .study-calendar {
+    border-radius: 1rem;
+}
+
+.study-glass .study-pill,
+.study-glass .study-action,
+.study-glass .study-month,
+.study-glass .study-stepper,
+.study-glass .study-control-group {
+    border-radius: 9999px;
+}
+
+.study-glass .study-control-group {
+    backdrop-filter: blur(18px) saturate(145%);
+}
+
+.study-glass .study-calendar :is(.grid, .grid > div),
+.study-glass .study-month :is(button, select),
+.study-glass .study-table :is(thead, tbody),
+.study-glass .study-stepper :is(button, input) {
+    background-color: rgba(255, 255, 255, 0.28);
+}
+
+.study-glass .study-day {
+    border-radius: 0.65rem;
+}
+
+.study-glass :is(.study-day, .study-month button):hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.65);
+}
+
+.study-glass .study-dialog {
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: linear-gradient(150deg, #fcfdff, #ebedff);
+    box-shadow: inset 0 1px 1px #fff, 0 20px 60px #1e28594d;
+}
+
+.study-glass .study-action {
+    background: linear-gradient(160deg, #4d56a8, #323b83);
+    box-shadow: inset 0 1px 1px #ffffff80, 0 4px 10px #353d8540;
+}
+
+.study-glass .study-action:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.exercise-number {
+    appearance: textfield;
+}
+
+.exercise-number::-webkit-inner-spin-button,
+.exercise-number::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+</style>

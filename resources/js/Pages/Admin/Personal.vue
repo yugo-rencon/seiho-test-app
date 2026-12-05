@@ -280,7 +280,14 @@ const visibleLearningBreakdown = computed(() => {
     return (props.stats.learning_breakdown || []).filter((breakdown) => breakdown.label !== "DS検定");
 });
 
-const monthlyChart = ref(null);
+const monthlyChartPage = ref(0);
+const monthlyChartMode = ref("monthly");
+const monthlyChartModes = [
+    { value: "monthly", label: "月ごと" },
+    { value: "cumulative", label: "累計" },
+];
+const monthsPerChartPage = 6;
+let chartTouchStart = null;
 const monthlyStudyRows = computed(() => {
     const category = currentStudyCategory.value === "学び" ? "learning" : "english";
 
@@ -307,18 +314,57 @@ const monthlyChartRows = computed(() => {
     return months;
 });
 
+const visibleChartRows = computed(() => {
+    const rows = monthlyChartRows.value;
+    const end = rows.length - monthlyChartPage.value * monthsPerChartPage;
+    const start = Math.max(0, end - monthsPerChartPage);
+    const visibleRows = rows.slice(start, end);
+    if (monthlyChartMode.value === "monthly") {
+        return visibleRows;
+    }
+
+    let cumulativeMinutes = rows.slice(0, start).reduce((total, row) => total + row.minutes, 0);
+    return visibleRows.map((row) => {
+        cumulativeMinutes += row.minutes;
+        const hours = Math.floor(cumulativeMinutes / 60);
+        const minutes = cumulativeMinutes % 60;
+        const duration = hours ? `${hours}時間${minutes ? `${minutes}分` : ""}` : `${minutes}分`;
+
+        return { ...row, minutes: cumulativeMinutes, duration };
+    });
+});
+
 const monthlyChartMaxHours = computed(() => Math.max(1, Math.ceil(
-    monthlyChartRows.value.reduce((max, row) => Math.max(max, row.minutes), 0) / 60,
+    visibleChartRows.value.reduce((max, row) => Math.max(max, row.minutes), 0) / 60,
 )));
 
-watch([monthlyChart, currentStudyCategory, () => monthlyChartRows.value.at(-1)?.month], ([chart]) => {
-    if (chart) {
-        chart.scrollLeft = chart.scrollWidth - chart.clientWidth;
-    }
-}, { flush: "post" });
+const oldestChartPage = computed(() => Math.max(0, Math.ceil(monthlyChartRows.value.length / monthsPerChartPage) - 1));
 
-const moveMonthlyChart = (direction) => {
-    monthlyChart.value?.scrollBy({ left: direction * monthlyChart.value.clientWidth, behavior: "auto" });
+watch([currentStudyCategory, () => monthlyChartRows.value.at(-1)?.month], () => {
+    monthlyChartPage.value = 0;
+});
+
+const moveMonthlyChart = (offset) => {
+    monthlyChartPage.value = Math.max(0, Math.min(oldestChartPage.value, monthlyChartPage.value + offset));
+};
+
+const startChartSwipe = (event) => {
+    chartTouchStart = event.touches.length === 1 ? event.touches[0] : null;
+};
+
+const finishChartSwipe = (event) => {
+    if (!chartTouchStart) {
+        return;
+    }
+
+    const touch = event.changedTouches[0];
+    const horizontal = touch.clientX - chartTouchStart.clientX;
+    const vertical = touch.clientY - chartTouchStart.clientY;
+    chartTouchStart = null;
+
+    if (Math.abs(horizontal) > 40 && Math.abs(horizontal) > Math.abs(vertical)) {
+        moveMonthlyChart(horizontal > 0 ? 1 : -1);
+    }
 };
 
 const editableStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filter((log) => {
@@ -625,7 +671,7 @@ const deleteStudyLog = () => {
 
 <template>
     <PersonalToolsLayout title="個人管理">
-        <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8" :data-category="activeTab">
+        <div class="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-6" :data-category="activeTab">
             <nav class="glass-panel glass-nav mb-5 grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
                 <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
                     {{ tab.label }}
@@ -648,7 +694,7 @@ const deleteStudyLog = () => {
                     </button>
                 </nav>
 
-                <section v-if="activeStudyTab === 'record'" class="space-y-4">
+                <section v-if="activeStudyTab === 'record'" class="mx-auto max-w-[41rem] space-y-4">
                     <div class="glass-panel rounded-2xl p-4">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <p class="text-xs font-semibold text-slate-600">{{ currentStudySummary.totalLabel }}</p>
@@ -663,45 +709,51 @@ const deleteStudyLog = () => {
                     </div>
 
                     <div>
-                        <h2 id="monthly-study-heading" class="px-1 text-base font-semibold text-slate-900">月別{{ currentStudySummary.label }}時間</h2>
-                        <div v-if="monthlyChartRows.length" class="glass-panel mt-2 rounded-2xl p-3 sm:p-4">
+                        <h2 class="px-1 text-base font-semibold text-slate-900">月別{{ currentStudySummary.label }}時間</h2>
+                        <div v-if="monthlyChartRows.length" class="glass-panel mt-2 min-w-0 rounded-2xl p-3 sm:p-4">
+                            <div role="group" aria-label="グラフの集計方法" class="mb-2 inline-flex gap-1 rounded-full bg-slate-100 p-1">
+                                <button
+                                    v-for="mode in monthlyChartModes"
+                                    :key="mode.value"
+                                    type="button"
+                                    class="min-h-[2.75rem] rounded-full px-3 text-xs font-semibold"
+                                    :class="monthlyChartMode === mode.value ? 'glass-selected' : 'text-slate-600 hover:bg-white/60'"
+                                    :aria-pressed="monthlyChartMode === mode.value"
+                                    @click="monthlyChartMode = mode.value"
+                                >
+                                    {{ mode.label }}
+                                </button>
+                            </div>
                             <div class="mb-1 flex items-center justify-between gap-2">
                                 <span class="text-xs tabular-nums text-slate-600">{{ monthlyChartMaxHours }}時間</span>
-                                <div v-if="monthlyChartRows.length > 4" class="flex gap-1" :class="{ 'sm:hidden': monthlyChartRows.length <= 6 }">
-                                    <button type="button" class="glass-control px-3 text-xs" @click="moveMonthlyChart(-1)">過去へ</button>
-                                    <button type="button" class="glass-control px-3 text-xs" @click="moveMonthlyChart(1)">最近へ</button>
+                                <div v-if="oldestChartPage > 0" class="flex gap-1">
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="monthlyChartPage === oldestChartPage" @click="moveMonthlyChart(1)">過去へ</button>
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="monthlyChartPage === 0" @click="moveMonthlyChart(-1)">最近へ</button>
                                 </div>
                             </div>
-                            <div ref="monthlyChart" tabindex="0" role="region" aria-label="月別学習時間の棒グラフ" class="snap-x overflow-x-auto rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--category-accent)]">
-                                <ul class="flex">
-                                    <li v-for="row in monthlyChartRows" :key="row.month" :title="`${row.label}：${row.duration}`" class="w-1/4 shrink-0 snap-start sm:w-1/6">
+                            <div
+                                class="monthly-chart rounded-md"
+                                role="region"
+                                :aria-label="monthlyChartMode === 'cumulative' ? '各月までの累計学習時間の棒グラフ' : '月別学習時間の棒グラフ'"
+                                @touchstart.passive="startChartSwipe"
+                                @touchend.passive="finishChartSwipe"
+                                @touchcancel.passive="chartTouchStart = null"
+                            >
+                                <ul class="grid grid-cols-6">
+                                    <li v-for="row in visibleChartRows" :key="row.month" class="min-w-0">
                                         <span class="sr-only">{{ row.label }} {{ row.duration }}</span>
-                                        <div aria-hidden="true" class="flex h-28 items-end justify-center border-y border-slate-200 bg-slate-50/60">
-                                            <div class="monthly-study-bar w-1/2 max-w-10 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></div>
+                                        <div aria-hidden="true" class="flex h-20 items-end justify-center border-y border-slate-200 bg-slate-50/60 sm:h-28">
+                                            <div class="monthly-study-bar w-1/2 max-w-7 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></div>
                                         </div>
-                                        <p aria-hidden="true" class="py-2 text-center text-xs tabular-nums text-slate-600">{{ row.label }}</p>
+                                        <div aria-hidden="true" class="px-0.5 py-2 text-center text-[10px] tabular-nums sm:text-xs">
+                                            <p class="text-slate-600">{{ row.label }}</p>
+                                            <p class="mt-0.5 font-semibold text-slate-900 [overflow-wrap:anywhere]">{{ row.duration }}</p>
+                                        </div>
                                     </li>
                                 </ul>
                             </div>
                         </div>
-                        <div class="glass-panel mt-2 overflow-hidden rounded-2xl">
-                            <table class="w-full divide-y divide-slate-200 text-sm" aria-labelledby="monthly-study-heading">
-                                <thead class="bg-slate-100/75 text-left text-xs font-semibold text-slate-600">
-                                    <tr>
-                                        <th scope="col" class="px-4 py-2.5 sm:px-5">年月</th>
-                                        <th scope="col" class="px-4 py-2.5 text-right sm:px-5">学習時間</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-slate-100">
-                                    <tr v-for="row in monthlyStudyRows" :key="row.month">
-                                        <th scope="row" class="whitespace-nowrap px-4 py-3 text-left font-medium tabular-nums text-slate-700 sm:px-5">{{ row.label }}</th>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums sm:px-5" :class="row.minutes === 0 ? 'text-slate-500' : 'font-semibold text-slate-900'">
-                                            {{ row.duration }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <p v-else class="mt-2 px-1 text-sm text-slate-600">月別の記録はありません。</p>
                     </div>
                 </section>
 
@@ -1039,6 +1091,10 @@ const deleteStudyLog = () => {
     color: var(--category-accent);
 }
 
+.monthly-chart {
+    touch-action: pan-y pinch-zoom;
+}
+
 .monthly-study-bar {
     background: var(--category-accent);
 }
@@ -1098,11 +1154,15 @@ const deleteStudyLog = () => {
     }
 
     .mobile-tab-bar {
+        --tab-bar-left: max(0.75rem, env(safe-area-inset-left, 0px));
+        --tab-bar-right: max(0.75rem, env(safe-area-inset-right, 0px));
         position: fixed;
         z-index: 40;
-        right: max(0.75rem, env(safe-area-inset-right, 0px));
         bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
-        left: max(0.75rem, env(safe-area-inset-left, 0px));
+        left: var(--tab-bar-left);
+        display: flex;
+        box-sizing: border-box;
+        width: calc(100vw - var(--tab-bar-left) - var(--tab-bar-right));
         border-color: rgba(255, 255, 255, 0.9);
         background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(248, 250, 255, 0.72));
         padding: 0.375rem;
@@ -1112,8 +1172,11 @@ const deleteStudyLog = () => {
     }
 
     .mobile-tab-bar > button {
+        flex: 1 1 0;
+        min-width: 0;
         min-height: 2.75rem;
         padding-inline: 0.25rem;
+        white-space: nowrap;
     }
 }
 

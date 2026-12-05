@@ -282,11 +282,12 @@ const visibleLearningBreakdown = computed(() => {
 
 const monthlyChartPage = ref(0);
 const monthlyChartMode = ref("monthly");
+const selectedChartMonth = ref("");
 const monthlyChartModes = [
     { value: "monthly", label: "月ごと" },
     { value: "cumulative", label: "累計" },
 ];
-const monthsPerChartPage = 6;
+const monthsPerChartPage = 12;
 let chartTouchStart = null;
 const monthlyStudyRows = computed(() => {
     const category = currentStudyCategory.value === "学び" ? "learning" : "english";
@@ -333,6 +334,10 @@ const visibleChartRows = computed(() => {
         return { ...row, minutes: cumulativeMinutes, duration };
     });
 });
+
+const selectedChartRow = computed(() =>
+    visibleChartRows.value.find((row) => row.month === selectedChartMonth.value) || visibleChartRows.value.at(-1),
+);
 
 const monthlyChartMaxHours = computed(() => Math.max(1, Math.ceil(
     visibleChartRows.value.reduce((max, row) => Math.max(max, row.minutes), 0) / 60,
@@ -739,18 +744,26 @@ const deleteStudyLog = () => {
                                 @touchend.passive="finishChartSwipe"
                                 @touchcancel.passive="chartTouchStart = null"
                             >
-                                <ul class="grid grid-cols-6">
+                                <ul class="grid grid-cols-12">
                                     <li v-for="row in visibleChartRows" :key="row.month" class="min-w-0">
-                                        <span class="sr-only">{{ row.label }} {{ row.duration }}</span>
-                                        <div aria-hidden="true" class="flex h-40 items-end justify-center border-y border-slate-200 bg-slate-50/60 sm:h-56">
-                                            <div class="monthly-study-bar w-1/2 max-w-7 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></div>
-                                        </div>
-                                        <div aria-hidden="true" class="px-0.5 py-2 text-center text-[10px] tabular-nums sm:text-xs">
-                                            <p class="text-slate-600">{{ row.label }}</p>
-                                            <p class="mt-0.5 font-semibold text-slate-900 [overflow-wrap:anywhere]">{{ row.duration }}</p>
-                                        </div>
+                                        <button
+                                            type="button"
+                                            class="block w-full rounded-sm text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--category-accent)]"
+                                            :aria-label="`${row.label} ${row.duration}`"
+                                            :aria-pressed="selectedChartRow?.month === row.month"
+                                            @click="selectedChartMonth = row.month"
+                                        >
+                                            <span aria-hidden="true" class="flex h-40 items-end justify-center border-y border-slate-200 sm:h-56" :class="selectedChartRow?.month === row.month ? 'glass-selected' : 'bg-slate-50/60'">
+                                                <span class="monthly-study-bar w-1/2 max-w-7 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></span>
+                                            </span>
+                                            <span aria-hidden="true" class="block py-2 text-[10px] tabular-nums text-slate-600 sm:text-xs">{{ Number(row.month.slice(-2)) }}月</span>
+                                        </button>
                                     </li>
                                 </ul>
+                            </div>
+                            <div v-if="selectedChartRow" class="flex items-center justify-between gap-2 border-t border-slate-200 px-1 pt-2 text-sm tabular-nums" aria-live="polite">
+                                <span class="text-slate-600">{{ selectedChartRow.label }}</span>
+                                <span class="category-accent font-semibold">{{ selectedChartRow.duration }}</span>
                             </div>
                         </div>
                         <p v-else class="mt-2 px-1 text-sm text-slate-600">月別の記録はありません。</p>

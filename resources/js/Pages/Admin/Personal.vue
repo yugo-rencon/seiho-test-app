@@ -492,6 +492,8 @@ const exerciseEntries = exerciseActivities.map((activity) => {
     return { activity, log, form, saved };
 });
 
+const selectedExerciseActivity = ref(exerciseActivities[0].value);
+const selectedExerciseEntry = computed(() => exerciseEntries.find(({ activity }) => activity.value === selectedExerciseActivity.value));
 const exerciseBusy = computed(() => deleteExerciseLogForm.processing || exerciseEntries.some(({ form }) => form.processing));
 
 const submitExerciseLog = ({ form, saved }) => {
@@ -685,8 +687,8 @@ const deleteStudyLog = () => {
                                         v-for="book in readingEnglishBooks"
                                         :key="book.english_book_id"
                                         type="button"
-                                        class="min-h-[2.75rem] min-w-0 break-words rounded-xl px-3 py-2 text-left text-sm font-semibold [overflow-wrap:anywhere]"
-                                        :class="selectedEnglishBookId === String(book.english_book_id) ? 'glass-selected' : 'bg-slate-100/65 text-slate-700 hover:bg-slate-100'"
+                                        class="record-choice min-h-[2.75rem] min-w-0 break-words rounded-xl px-3 py-2 text-left text-sm font-semibold [overflow-wrap:anywhere]"
+                                        :class="{ 'glass-selected': selectedEnglishBookId === String(book.english_book_id) }"
                                         :aria-pressed="selectedEnglishBookId === String(book.english_book_id)"
                                         @click="selectEnglishBook(book.english_book_id)"
                                     >
@@ -853,42 +855,53 @@ const deleteStudyLog = () => {
                     </div>
                 </section>
 
-                <section v-if="activeExerciseTab === 'input'" class="space-y-4">
-                    <div class="glass-panel mx-auto max-w-lg rounded-2xl p-4 sm:p-5">
-                        <label for="exercise-input-date" class="text-xs font-semibold text-slate-600">日付</label>
-                        <div class="mt-1 flex items-center gap-2">
-                            <input id="exercise-input-date" type="date" :value="selectedExerciseDay" :disabled="exerciseBusy" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectExerciseDay($event.target.value || ($event.target.value = selectedExerciseDay))" />
-                            <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(addDays(today, -1))">昨日</button>
-                            <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(today)">今日</button>
-                        </div>
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <form v-for="entry in exerciseEntries" :key="entry.activity.value" class="glass-panel rounded-2xl p-4 sm:p-5" @submit.prevent="submitExerciseLog(entry)">
-                            <div class="flex items-center justify-between gap-2">
-                                <label :for="`exercise-${entry.activity.statsKey}`" class="flex items-center gap-2 font-bold text-slate-900">
-                                    {{ entry.activity.value }}
-                                </label>
-                                <p class="text-xs font-medium text-slate-600" role="status">
-                                    {{ entry.saved.value ? "保存しました" : entry.log.value ? "記録済み" : "未記録" }}
-                                </p>
+                <section v-if="activeExerciseTab === 'input'" class="mx-auto max-w-lg">
+                    <form class="glass-panel rounded-2xl p-4 sm:p-5" @submit.prevent="submitExerciseLog(selectedExerciseEntry)">
+                        <fieldset :disabled="exerciseBusy">
+                            <label for="exercise-input-date" class="text-xs font-semibold text-slate-600">日付</label>
+                            <div class="mt-1 flex items-center gap-2">
+                                <input id="exercise-input-date" type="date" :value="selectedExerciseDay" :disabled="exerciseBusy" class="min-w-0 flex-1 rounded-full border-0 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectExerciseDay($event.target.value || ($event.target.value = selectedExerciseDay))" />
+                                <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(addDays(today, -1))">昨日</button>
+                                <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(today)">今日</button>
                             </div>
-                            <fieldset :disabled="exerciseBusy" class="mt-3">
-                                <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-xl bg-slate-100/75 p-1">
-                                    <button type="button" class="glass-control" :aria-label="`${entry.activity.value}を1回減らす`" :disabled="!(entry.form.repetitions > 1)" @click="adjustExerciseRepetitions(entry, -1)">−</button>
-                                    <input :id="`exercise-${entry.activity.statsKey}`" v-model.number="entry.form.repetitions" type="number" inputmode="numeric" min="1" max="99999" step="1" required placeholder="回数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900 placeholder:text-sm placeholder:text-slate-500" @input="entry.saved.value = false" />
-                                    <button type="button" class="glass-control" :aria-label="`${entry.activity.value}を1回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 1)">＋</button>
+
+                            <div class="mt-4">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <span id="exercise-activity-label" class="text-xs font-semibold text-slate-600">種目</span>
+                                    <p class="text-xs font-medium text-slate-600" role="status">
+                                        {{ selectedExerciseEntry.saved.value ? "保存しました" : selectedExerciseEntry.log.value ? "記録済み" : "未記録" }}
+                                    </p>
                                 </div>
-                                <div class="mt-3 flex items-center gap-2">
-                                    <button type="button" class="glass-control px-3 text-xs" :aria-label="`${entry.activity.value}を10回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 10)">+10回</button>
-                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
-                                        {{ entry.form.processing ? "保存中" : entry.log.value ? "更新" : "保存" }}
+                                <div role="group" aria-labelledby="exercise-activity-label" class="grid gap-2">
+                                    <button
+                                        v-for="activity in exerciseActivities"
+                                        :key="activity.value"
+                                        type="button"
+                                        class="record-choice min-h-[2.75rem] rounded-xl px-3 py-2 text-left text-sm font-semibold"
+                                        :class="{ 'glass-selected': selectedExerciseActivity === activity.value }"
+                                        :aria-pressed="selectedExerciseActivity === activity.value"
+                                        @click="selectedExerciseActivity = activity.value"
+                                    >
+                                        {{ activity.value }}
                                     </button>
-                                    <button v-if="entry.log.value" type="button" class="min-h-[2.75rem] rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :aria-label="`${entry.activity.value}の記録を削除`" @click="deleteExerciseLog(entry.log.value)">削除</button>
                                 </div>
-                            </fieldset>
-                            <p v-for="(error, field) in entry.form.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
-                        </form>
-                    </div>
+                            </div>
+
+                            <div class="mt-3 grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-xl bg-slate-100/75 p-1">
+                                <button type="button" class="glass-control" :aria-label="`${selectedExerciseEntry.activity.value}を1回減らす`" :disabled="!(selectedExerciseEntry.form.repetitions > 1)" @click="adjustExerciseRepetitions(selectedExerciseEntry, -1)">−</button>
+                                <input :aria-label="`${selectedExerciseActivity}の回数`" v-model.number="selectedExerciseEntry.form.repetitions" type="number" inputmode="numeric" min="1" max="99999" step="1" required placeholder="回数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900 placeholder:text-sm placeholder:text-slate-500" @input="selectedExerciseEntry.saved.value = false" />
+                                <button type="button" class="glass-control" :aria-label="`${selectedExerciseEntry.activity.value}を1回増やす`" :disabled="selectedExerciseEntry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(selectedExerciseEntry, 1)">＋</button>
+                            </div>
+                            <div class="mt-3 flex items-center gap-2">
+                                <button type="button" class="glass-control px-3 text-xs" :aria-label="`${selectedExerciseEntry.activity.value}を10回増やす`" :disabled="selectedExerciseEntry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(selectedExerciseEntry, 10)">+10回</button>
+                                <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                    {{ selectedExerciseEntry.form.processing ? "保存中" : selectedExerciseEntry.log.value ? "更新" : "保存" }}
+                                </button>
+                                <button v-if="selectedExerciseEntry.log.value" type="button" class="min-h-[2.75rem] rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :aria-label="`${selectedExerciseEntry.activity.value}の記録を削除`" @click="deleteExerciseLog(selectedExerciseEntry.log.value)">削除</button>
+                            </div>
+                        </fieldset>
+                        <p v-for="(error, field) in selectedExerciseEntry.form.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
+                    </form>
                 </section>
             </div>
 
@@ -952,6 +965,23 @@ const deleteStudyLog = () => {
     background: linear-gradient(160deg, #ffffffdf, transparent 72%), var(--category-tint);
     color: var(--category-accent);
     box-shadow: inset 0 0 0 1px #ffffffd9, inset 0 -1px 0 #26395814, 0 2px 6px #26395815;
+}
+
+.record-choice {
+    border: 1px solid #cbd5e1;
+}
+
+.record-choice:not(.glass-selected) {
+    background: rgba(255, 255, 255, 0.65);
+    color: #334155;
+}
+
+.record-choice:hover:not(.glass-selected, :disabled) {
+    background: #f1f5f9;
+}
+
+.record-choice.glass-selected {
+    border-color: var(--category-accent);
 }
 
 .glass-control {

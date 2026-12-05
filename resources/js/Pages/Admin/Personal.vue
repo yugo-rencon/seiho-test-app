@@ -742,7 +742,7 @@ const deleteStudyLog = () => {
                                 <ul class="grid grid-cols-6">
                                     <li v-for="row in visibleChartRows" :key="row.month" class="min-w-0">
                                         <span class="sr-only">{{ row.label }} {{ row.duration }}</span>
-                                        <div aria-hidden="true" class="flex h-44 items-end justify-center border-y border-slate-200 bg-slate-50/60 sm:h-60">
+                                        <div aria-hidden="true" class="flex h-40 items-end justify-center border-y border-slate-200 bg-slate-50/60 sm:h-56">
                                             <div class="monthly-study-bar w-1/2 max-w-7 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></div>
                                         </div>
                                         <div aria-hidden="true" class="px-0.5 py-2 text-center text-[10px] tabular-nums sm:text-xs">

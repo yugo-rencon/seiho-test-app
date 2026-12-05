@@ -556,20 +556,11 @@ const deleteStudyLog = () => {
 <template>
     <PersonalToolsLayout title="個人管理">
         <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8" :data-category="activeTab">
-            <div class="mb-5 space-y-3">
-                <div class="flex items-center justify-between gap-3 px-1">
-                    <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">個人管理</h1>
-                    <Link :href="route('admin.index')" class="shrink-0 rounded-md px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
-                        管理画面
-                    </Link>
-                </div>
-
-                <nav class="glass-panel glass-nav grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
-                    <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
-                        {{ tab.label }}
-                    </button>
-                </nav>
-            </div>
+            <nav class="glass-panel glass-nav mb-5 grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
+                <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
+                    {{ tab.label }}
+                </button>
+            </nav>
 
             <div v-if="activeTab === 'english' || activeTab === 'learning'" class="study-glass mobile-tab-content space-y-4">
                 <nav class="glass-panel glass-nav mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">

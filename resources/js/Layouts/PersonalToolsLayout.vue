@@ -9,8 +9,11 @@ defineProps({ title: { type: String, required: true } });
     <Head :title="title" />
     <div class="min-h-screen touch-manipulation bg-gradient-to-b from-[#f8faff] via-[#f6f7fb] to-[#f6f7fb] text-slate-900">
         <header class="border-b border-slate-200/60 bg-white/50">
-            <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
-                <Link :href="route('admin.personal.index')" class="mr-auto rounded-full px-3 py-1.5 text-base font-bold tracking-tight text-slate-900 transition hover:bg-white/75 focus-visible:outline focus-visible:outline-indigo-500">自分の記録</Link>
+            <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{{ title }}</h1>
+                <Link :href="route('admin.index')" class="shrink-0 rounded-md px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/50 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+                    管理画面
+                </Link>
             </div>
         </header>
         <main><slot /></main>

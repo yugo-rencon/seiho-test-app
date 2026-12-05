@@ -107,7 +107,7 @@ const submit = () => {
 
         <div class="space-y-3">
             <a
-                :href="route('google.redirect', authQuery)"
+                :href="route('google.redirect', { ...authQuery, intent: 'register' })"
                 class="w-full inline-flex items-center justify-center gap-2 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
             >
                 <svg class="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">

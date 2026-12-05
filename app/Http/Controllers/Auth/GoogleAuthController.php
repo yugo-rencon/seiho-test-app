@@ -23,6 +23,7 @@ class GoogleAuthController extends Controller
         $scope = $this->resolveRegistrationScope($request->query('scope'), $returnTo);
         $request->session()->put('auth_scope', $scope);
         $request->session()->put('auth_return_to', $returnTo);
+        $request->session()->put('google_auth_intent', $request->query('intent') === 'register' ? 'register' : 'login');
 
         return Socialite::driver('google')->redirect();
     }
@@ -39,6 +40,7 @@ class GoogleAuthController extends Controller
                 ->with('status', 'Googleログインに失敗しました。もう一度お試しください。');
         }
 
+        $intent = $request->session()->pull('google_auth_intent', 'login');
         $email = $googleUser->getEmail();
         if (! $email) {
             return redirect()->route('login', $this->buildLoginQuery($scope, $returnTo))
@@ -49,6 +51,11 @@ class GoogleAuthController extends Controller
 
         if (! $user) {
             $user = User::where('email', $email)->first();
+        }
+
+        if (! $user && $intent !== 'register') {
+            return redirect()->route('login', $this->buildLoginQuery($scope, $returnTo))
+                ->with('status', 'このGoogleアカウントのメールアドレスでの登録が見つかりませんでした。ご購入済みの方は、購入時のメールアドレスでログインしてください。初めての方は、新規登録へお進みください。');
         }
 
         if ($user) {

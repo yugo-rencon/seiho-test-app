@@ -108,10 +108,11 @@ const parseDateParts = (date) => {
 };
 
 const today = formatLocalDate(new Date());
-const selectedCalendarMonth = ref(props.monthlySummaries[0]?.month || today.slice(0, 7));
+const selectedCalendarMonth = ref(today.slice(0, 7));
 const selectedCalendarDay = ref(today);
 const readingEnglishBooks = computed(() => props.englishBooks.filter((book) => book.status === "reading"));
 const defaultEnglishBookId = computed(() => String(readingEnglishBooks.value[0]?.english_book_id ?? ""));
+const selectedEnglishBookId = ref(defaultEnglishBookId.value);
 const studyLogForm = useForm({
     studied_on: today,
     category: "英語",
@@ -123,7 +124,6 @@ const deleteStudyLogForm = useForm({});
 const deleteExerciseLogForm = useForm({});
 const pendingDeleteLog = ref(null);
 const pendingDeleteDateLabel = ref("");
-const studyLogModalOpen = ref(false);
 const datePickerOpen = ref(false);
 const recordCalendarMonth = ref(today.slice(0, 7));
 const selectedExerciseMonth = ref(today.slice(0, 7));
@@ -148,7 +148,7 @@ const englishBookStatusClass = (status) => {
 };
 
 const selectEnglishBook = (bookId = "") => {
-    studyLogForm.english_book_id = bookId ? String(bookId) : "";
+    selectedEnglishBookId.value = bookId ? String(bookId) : "";
     studyLogForm.clearErrors("english_book_id");
 };
 
@@ -156,7 +156,8 @@ const recordWithEnglishBook = (bookId = "") => {
     activeTab.value = "english";
     activeStudyTab.value = "daily";
     selectEnglishBook(bookId);
-    openStudyLogModal(today);
+    selectedCalendarMonth.value = today.slice(0, 7);
+    selectCalendarDay(today);
 };
 
 const selectMainTab = (tabKey) => {
@@ -235,7 +236,8 @@ const setStudySetCount = (count) => {
 };
 
 const adjustStudySetCount = (amount) => {
-    setStudySetCount(studyLogForm.set_count + amount);
+    setStudySetCount((Number(studyLogForm.set_count) || 0) + amount);
+    studySaved.value = false;
 };
 
 const dailySummaryByDay = computed(() => {
@@ -282,54 +284,22 @@ const selectedExerciseDayLogs = computed(() => {
     return props.exerciseLogsByDay[selectedExerciseDay.value] || [];
 });
 
-const selectedStudyDateLogs = computed(() => {
-    return props.studyLogsByDay[studyLogForm.studied_on || today] || [];
-});
-
-const selectedStudyDateSummary = computed(() => {
-    return selectedStudyDateLogs.value.reduce(
-        (summary, log) => {
-            if (log.category === "英語") {
-                summary.english += Number(log.set_count) || 0;
-            }
-
-            if (log.category === "学び") {
-                summary.learning += Number(log.set_count) || 0;
-
-                if (log.subcategory === "E資格") {
-                    summary.e += Number(log.set_count) || 0;
-                }
-            }
-
-            return summary;
-        },
-        { english: 0, learning: 0, e: 0 },
-    );
-});
-
 const visibleLearningBreakdown = computed(() => {
     return (props.stats.learning_breakdown || []).filter((breakdown) => breakdown.label !== "DS検定");
 });
 
-const selectedCurrentStudyDateSetCount = computed(() => {
-    return currentStudyCategory.value === "学び" ? selectedStudyDateSummary.value.learning : selectedStudyDateSummary.value.english;
-});
+const editableStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filter((log) => {
+    if (currentStudyCategory.value === "学び") {
+        return log.subcategory === "E資格";
+    }
 
-const selectedStudyCategorySetCount = computed(() => {
-    return selectedStudyDateLogs.value
-        .filter((log) => log.category === studyLogForm.category)
-        .filter((log) => {
-            if (studyLogForm.category === "学び") {
-                return log.subcategory === studyLogForm.subcategory;
-            }
-
-            const formBookId = Number(studyLogForm.english_book_id) || null;
-            const logBookId = Number(log.english_book_id) || null;
-
-            return formBookId ? logBookId === formBookId : !logBookId;
-        })
-        .reduce((total, log) => total + (Number(log.set_count) || 0), 0);
-});
+    return (Number(log.english_book_id) || null) === (Number(selectedEnglishBookId.value) || null);
+}));
+const editableStudyLog = computed(() => editableStudyLogs.value.length === 1 ? editableStudyLogs.value[0] : null);
+const otherStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filter((log) => log.id !== editableStudyLog.value?.id));
+const selectedStudySetCount = computed(() => editableStudyLogs.value.reduce((total, log) => total + (Number(log.set_count) || 0), 0));
+const studyBusy = computed(() => studyLogForm.processing || deleteStudyLogForm.processing);
+const studySaved = ref(false);
 
 const selectedDayLabel = computed(() => {
     return selectedCalendarDay.value.replaceAll("-", "/");
@@ -345,27 +315,23 @@ const pendingDeleteMessage = computed(() => {
     return `${pendingDeleteDateLabel.value || selectedDayLabel.value}の${categoryLabel} ${pendingDeleteLog.value.set_count}セット`;
 });
 
-const calendarMonthOptions = computed(() => {
-    return props.monthlySummaries.map((summary) => ({
-        value: summary.month,
-        label: summary.month_label,
-    }));
-});
-
-const exerciseMonthOptions = computed(() => {
-    const months = props.exerciseMonthlySummaries.map((summary) => ({
+const activityMonthOptions = (summaries, selectedMonth) => {
+    const months = summaries.map((summary) => ({
         value: summary.month,
         label: summary.month_label,
     }));
 
-    for (const month of new Set([today.slice(0, 7), selectedExerciseMonth.value])) {
+    for (const month of new Set([today.slice(0, 7), selectedMonth])) {
         if (!months.some(({ value }) => value === month)) {
             months.push({ value: month, label: month.replace("-", "/") });
         }
     }
 
     return months.sort((a, b) => b.value.localeCompare(a.value));
-});
+};
+
+const calendarMonthOptions = computed(() => activityMonthOptions(props.monthlySummaries, selectedCalendarMonth.value));
+const exerciseMonthOptions = computed(() => activityMonthOptions(props.exerciseMonthlySummaries, selectedExerciseMonth.value));
 
 const selectedCalendarMonthIndex = computed(() => {
     return calendarMonthOptions.value.findIndex((month) => month.value === selectedCalendarMonth.value);
@@ -379,8 +345,7 @@ const setCalendarMonth = (month) => {
     selectedCalendarMonth.value = month;
 
     const firstDayInMonth = props.dailySummaries.find((summary) => summary.day.startsWith(month));
-    selectedCalendarDay.value = firstDayInMonth?.day || `${month}-01`;
-    studyLogForm.studied_on = selectedCalendarDay.value;
+    selectedCalendarDay.value = month === today.slice(0, 7) ? today : firstDayInMonth?.day || `${month}-01`;
 };
 
 const moveCalendarMonth = (amount) => {
@@ -475,52 +440,28 @@ const recordCalendarCells = computed(() => {
 const submitStudyLog = () => {
     studyLogForm.post(route("admin.personal.studyLogs.store"), {
         preserveScroll: true,
-        onSuccess: () => {
-            studyLogForm.defaults({
-                studied_on: studyLogForm.studied_on,
-                category: studyLogForm.category,
-                subcategory: studyLogForm.subcategory,
-                english_book_id: studyLogForm.english_book_id,
-                set_count: studyLogForm.set_count,
-            });
-            studyLogModalOpen.value = false;
+        onSuccess: async () => {
+            await nextTick();
+            studySaved.value = true;
         },
     });
 };
 
 watch(
-    [() => studyLogForm.studied_on, () => studyLogForm.category, () => studyLogForm.subcategory, () => studyLogForm.english_book_id, () => activeTab.value, () => activeTab.value === "learning" ? selectedStudyCategorySetCount.value : null],
+    [selectedCalendarDay, currentStudyCategory, selectedEnglishBookId, editableStudyLog, selectedStudySetCount],
     () => {
+        studyLogForm.studied_on = selectedCalendarDay.value;
         studyLogForm.category = currentStudyCategory.value;
-
-        if (studyLogForm.category === "学び") {
-            studyLogForm.subcategory = "E資格";
-            studyLogForm.english_book_id = "";
-        }
-
-        setStudySetCount(selectedStudyCategorySetCount.value || 1);
+        studyLogForm.english_book_id = studyLogForm.category === "英語" ? selectedEnglishBookId.value : "";
+        setStudySetCount(selectedStudySetCount.value || 1);
+        studyLogForm.clearErrors();
+        studySaved.value = false;
     },
     { immediate: true },
 );
 
 const selectCalendarDay = (date) => {
     selectedCalendarDay.value = date;
-    studyLogForm.studied_on = date;
-};
-
-const openStudyLogModal = (date = selectedCalendarDay.value) => {
-    if (activeTab.value === "english") {
-        const isReading = readingEnglishBooks.value.some((book) => String(book.english_book_id) === studyLogForm.english_book_id);
-        selectEnglishBook(isReading ? studyLogForm.english_book_id : defaultEnglishBookId.value);
-    }
-    selectCalendarDay(date || today);
-    studyLogModalOpen.value = true;
-};
-
-const closeStudyLogModal = () => {
-    if (!studyLogForm.processing) {
-        studyLogModalOpen.value = false;
-    }
 };
 
 const exerciseEntries = exerciseActivities.map((activity) => {
@@ -621,14 +562,14 @@ const deleteStudyLog = () => {
                 </button>
             </nav>
 
-            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="glass-background study-glass rounded-[2rem] p-3 sm:p-6">
-                <div :class="activeTab === 'learning' ? 'glass-panel mb-4 grid grid-cols-2 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit' : 'study-control-group mb-5 inline-flex rounded-xl border border-gray-200 bg-gray-100/80 p-1 text-xs font-bold shadow-inner'">
+            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="glass-background study-glass space-y-4 rounded-[2rem] p-3 sm:p-6">
+                <div class="glass-panel grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-3' : 'grid-cols-2'">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
                         v-show="activeTab === 'english' || tab.key !== 'books'"
                         type="button"
-                        class="study-pill rounded-lg px-3 py-2 transition sm:px-5"
+                        class="rounded-full px-3 py-2 transition sm:px-5"
                         :class="activeStudyTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
                         :aria-pressed="activeStudyTab === tab.key"
                         @click="activeStudyTab = tab.key"
@@ -678,195 +619,88 @@ const deleteStudyLog = () => {
                     </div>
                 </section>
 
-                <section v-if="activeStudyTab === 'daily'" class="study-panel mb-6 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-5">
-                    <div class="sm:flex sm:justify-end">
-                        <div class="study-month grid grid-cols-[2.75rem_1fr_2.75rem] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm sm:w-[22rem]">
+                <section v-if="activeStudyTab === 'daily'" class="space-y-4">
+                    <div class="glass-panel flex justify-center rounded-full p-1 sm:mx-auto sm:w-fit">
+                        <div class="grid w-full grid-cols-[2.75rem_1fr_2.75rem] gap-1 sm:w-64">
                             <button
                                 type="button"
-                                class="border-r border-gray-200 bg-gray-50 px-2 py-2 text-sm font-bold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                                :disabled="selectedCalendarMonthIndex >= calendarMonthOptions.length - 1"
+                                class="rounded-full py-2 text-sm font-bold text-slate-700 hover:bg-white/60 disabled:opacity-40"
+                                :disabled="studyBusy || selectedCalendarMonthIndex >= calendarMonthOptions.length - 1"
                                 @click="moveCalendarMonth(1)"
                             >
                                 前
                             </button>
-                            <select :value="selectedCalendarMonth" class="border-0 py-2 text-center text-sm font-bold text-gray-900 shadow-none focus:border-0 focus:ring-0" @change="setCalendarMonth($event.target.value)">
+                            <select :value="selectedCalendarMonth" aria-label="表示する月" :disabled="studyBusy" class="rounded-full border-0 bg-white/40 py-2 text-center text-sm font-bold text-slate-900" @change="setCalendarMonth($event.target.value)">
                                 <option v-for="month in calendarMonthOptions" :key="month.value" :value="month.value">
                                     {{ month.label }}
                                 </option>
                             </select>
-                            <button type="button" class="border-l border-gray-200 bg-gray-50 px-2 py-2 text-sm font-bold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300" :disabled="selectedCalendarMonthIndex <= 0" @click="moveCalendarMonth(-1)">
+                            <button type="button" class="rounded-full py-2 text-sm font-bold text-slate-700 hover:bg-white/60 disabled:opacity-40" :disabled="studyBusy || selectedCalendarMonthIndex <= 0" @click="moveCalendarMonth(-1)">
                                 次
                             </button>
                         </div>
                     </div>
 
                     <PersonalActivityCalendar
-                        class="mt-3"
                         :cells="calendarCells"
                         :selected-date="selectedCalendarDay"
                         :today="today"
-                        :disabled="activeTab === 'learning' && (studyLogForm.processing || deleteStudyLogForm.processing)"
-                        @select="activeTab === 'learning' ? selectCalendarDay($event) : openStudyLogModal($event)"
+                        :disabled="studyBusy"
+                        @select="selectCalendarDay"
                     />
 
-                    <form v-if="activeTab === 'learning'" class="glass-panel mt-4 max-w-lg rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
-                        <h3 class="mb-3 text-lg font-bold text-slate-900">{{ selectedDayLabel }}の記録</h3>
-                        <div class="flex items-center justify-between gap-2">
-                            <label for="qualification-set-count" class="flex items-center gap-2 font-bold text-slate-900">
-                                <span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span>
-                                E資格
-                            </label>
-                            <p class="text-xs font-medium text-slate-600" role="status">
-                                {{ studyLogForm.recentlySuccessful && !studyLogForm.isDirty ? "保存しました" : selectedStudyCategorySetCount ? "記録済み" : "未記録" }}
-                            </p>
-                        </div>
-                        <fieldset :disabled="studyLogForm.processing || deleteStudyLogForm.processing" class="mt-3">
-                            <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
-                                <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
-                                <input id="qualification-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="E資格のセット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" />
-                                <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
-                            </div>
-                            <div class="mt-3 flex items-center gap-2">
-                                <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(5)">+5セット</button>
-                                <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
-                                    {{ studyLogForm.processing ? "保存中" : selectedStudyCategorySetCount ? "更新" : "保存" }}
-                                </button>
-                            </div>
-                        </fieldset>
-                        <p v-for="(error, field) in studyLogForm.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
-                    </form>
+                    <div class="px-1">
+                        <h3 class="text-lg font-bold text-slate-900">{{ selectedDayLabel }}の記録</h3>
+                        <p class="text-xs text-slate-600">その日の合計セット数を保存します。1セットは15分です。</p>
+                    </div>
 
-                    <div class="study-card mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3">
-                        <div class="flex items-center justify-between gap-3">
-                            <h3 class="text-sm font-bold text-gray-900">{{ selectedDayLabel }}</h3>
-                            <div class="flex items-center gap-3">
-                                <p class="text-xs font-semibold text-gray-500">{{ selectedCurrentStudyDayLogs.length }}件</p>
-                                <button v-if="activeTab === 'english'" type="button" class="study-action rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-gray-700" @click="openStudyLogModal()">記録を追加</button>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <form class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="study-set-count" class="flex items-center gap-2 font-bold text-slate-900">
+                                    <span class="h-2.5 w-2.5 rounded-full" :class="activeTab === 'english' ? 'bg-orange-400' : 'bg-sky-500'"></span>
+                                    {{ activeTab === "english" ? "英語" : "E資格" }}
+                                </label>
+                                <p class="text-xs font-medium text-slate-600" role="status">
+                                    {{ studySaved ? "保存しました" : editableStudyLogs.length ? "記録済み" : "未記録" }}
+                                </p>
                             </div>
-                        </div>
 
-                        <div v-if="activeTab === 'english' && studyLogModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-5 sm:p-6" @click.self="closeStudyLogModal">
-                            <form class="study-dialog max-h-[calc(100dvh-2.5rem)] w-full overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-w-2xl sm:p-6" @submit.prevent="submitStudyLog">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <p class="text-[11px] font-bold uppercase tracking-[0.16em]" :class="currentStudyTheme.labelClass">Study log</p>
-                                        <h3 class="mt-1 text-lg font-black text-gray-900">{{ selectedDayLabel }}に{{ currentStudyTheme.label }}を記録</h3>
+                            <fieldset :disabled="studyBusy" class="mt-3">
+                                <div v-if="activeTab === 'english'" class="mb-3">
+                                    <div class="mb-1 flex items-center justify-between gap-2">
+                                        <label for="study-english-book" class="text-xs font-semibold text-slate-600">洋書（任意）</label>
+                                        <Link :href="route('admin.englishBooks.index')" class="text-xs font-semibold text-indigo-700 hover:underline">洋書管理</Link>
                                     </div>
-                                    <button type="button" class="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700" aria-label="閉じる" @click="closeStudyLogModal">
-                                        <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+                                    <select id="study-english-book" v-model="selectedEnglishBookId" class="w-full rounded-full border-0 bg-white/60 py-2 pl-3 pr-9 text-sm font-semibold text-slate-900">
+                                        <option value="">通常の英語学習</option>
+                                        <option v-for="book in readingEnglishBooks" :key="book.english_book_id" :value="String(book.english_book_id)">{{ book.title }}</option>
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
+                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
+                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
+                                    <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
+                                </div>
+                                <div class="mt-3 flex items-center gap-2">
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
+                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                        {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
                                     </button>
+                                    <button v-if="editableStudyLog" type="button" class="min-h-[2.75rem] rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" @click="openDeleteStudyLogModal(editableStudyLog)">削除</button>
                                 </div>
+                            </fieldset>
+                            <p v-for="(error, field) in studyLogForm.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
+                        </form>
 
-                                <div class="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_auto] md:items-end">
-                                    <div v-if="currentStudyCategory === '英語'" class="block md:col-span-2">
-                                        <div class="flex items-center justify-between gap-2">
-                                            <span class="text-[11px] font-bold text-gray-500">洋書（任意）</span>
-                                            <Link :href="route('admin.englishBooks.index')" class="text-[11px] font-bold text-violet-600 transition hover:text-violet-800"> 洋書管理 </Link>
-                                        </div>
-
-                                        <div class="relative mt-1">
-                                            <select
-                                                v-model="studyLogForm.english_book_id"
-                                                class="w-full appearance-none rounded-xl border border-violet-100 bg-white px-4 py-3 pr-11 text-sm font-bold text-gray-800 shadow-sm outline-none transition focus:border-violet-300 focus:ring-4 focus:ring-violet-100"
-                                            >
-                                                <option value="">通常の英語学習</option>
-                                                <option v-for="book in readingEnglishBooks" :key="book.english_book_id" :value="String(book.english_book_id)">
-                                                    {{ book.title }}
-                                                </option>
-                                            </select>
-                                            <div class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-violet-500">
-                                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                                                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd" />
-                                                </svg>
-                                            </div>
-                                        </div>
-
-                                        <div v-if="readingEnglishBooks.length === 0" class="mt-2 rounded-lg border border-dashed border-violet-100 bg-violet-50/40 p-3 text-xs text-gray-500">
-                                            読書中の本はありません。本棚で読書状況を「読書中」にすると選択できます。
-                                            <Link :href="route('admin.englishBooks.index')" class="ml-1 font-bold text-violet-700 hover:text-violet-900"> 本棚を見る </Link>
-                                        </div>
-                                        <p v-else class="mt-1 text-[11px] font-semibold text-gray-400">読書中の本を選ぶと、その本の読書時間として集計します。</p>
-                                        <span v-if="studyLogForm.errors.english_book_id" class="mt-1 block text-xs text-rose-600">
-                                            {{ studyLogForm.errors.english_book_id }}
-                                        </span>
-                                    </div>
-
-                                    <div class="block">
-                                        <span class="text-[11px] font-bold text-gray-500">セット数</span>
-                                        <div class="study-stepper mt-1 flex overflow-hidden rounded-lg border border-gray-200 shadow-sm">
-                                            <button
-                                                type="button"
-                                                class="w-9 border-r border-gray-200 bg-gray-50 text-base font-semibold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                                                :disabled="studyLogForm.set_count <= 1"
-                                                @click="adjustStudySetCount(-1)"
-                                            >
-                                                -
-                                            </button>
-                                            <input v-model.number="studyLogForm.set_count" type="number" min="1" max="96" step="1" class="w-full border-0 py-1.5 text-center text-sm font-semibold shadow-none focus:border-0 focus:ring-0" @blur="setStudySetCount(studyLogForm.set_count)" />
-                                            <button
-                                                type="button"
-                                                class="w-9 border-l border-gray-200 bg-gray-50 text-base font-semibold text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-300"
-                                                :disabled="studyLogForm.set_count >= 96"
-                                                @click="adjustStudySetCount(1)"
-                                            >
-                                                +
-                                            </button>
-                                        </div>
-                                        <div class="mt-1.5 grid grid-cols-5 gap-1.5">
-                                            <button
-                                                v-for="count in [2, 4, 6, 8, 10]"
-                                                :key="count"
-                                                type="button"
-                                                class="study-pill rounded-md border px-2 py-1.5 text-xs font-semibold transition"
-                                                :class="activeTab === 'english' && studyLogForm.set_count === count ? 'glass-selected text-indigo-950' : studyLogForm.set_count === count ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'"
-                                                @click="setStudySetCount(count)"
-                                            >
-                                                {{ count }}
-                                            </button>
-                                        </div>
-                                        <span v-if="studyLogForm.errors.set_count" class="mt-1 block text-xs text-rose-600">
-                                            {{ studyLogForm.errors.set_count }}
-                                        </span>
-                                        <span v-if="studyLogForm.errors.studied_on" class="mt-1 block text-xs text-rose-600">
-                                            {{ studyLogForm.errors.studied_on }}
-                                        </span>
-                                    </div>
-
-                                    <div class="flex items-end">
-                                        <button
-                                            type="submit"
-                                            class="study-action inline-flex w-full items-center justify-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
-                                            :disabled="studyLogForm.processing"
-                                        >
-                                            {{ studyLogForm.processing ? "保存中" : "保存" }}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="mt-3 flex items-center justify-between rounded-lg border px-3 py-2" :class="currentStudyTheme.colorClass">
-                                    <p class="text-[11px] font-bold" :class="currentStudyTheme.labelClass">{{ currentStudyTheme.label }}</p>
-                                    <p class="text-sm font-bold">{{ selectedCurrentStudyDateSetCount }}セット</p>
-                                </div>
-                            </form>
-                        </div>
-
-                        <div v-if="selectedCurrentStudyDayLogs.length > 0" class="mt-3 space-y-2">
-                            <div v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="study-card flex items-center justify-between gap-3 rounded-lg border border-gray-100 bg-white px-3 py-2">
-                                <div>
-                                    <p class="text-sm font-bold" :class="log.category === '英語' ? 'text-orange-900' : 'text-sky-900'">{{ displayStudyLogLabel(log) }} {{ log.set_count }}セット</p>
-                                    <p class="mt-0.5 text-xs text-gray-500">{{ log.duration }}</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="rounded-md border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                                    :disabled="deleteStudyLogForm.processing"
-                                    @click="openDeleteStudyLogModal(log)"
-                                >
-                                    削除
-                                </button>
+                        <div v-for="log in otherStudyLogs" :key="log.id" class="glass-panel flex min-w-0 items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
+                            <div class="min-w-0">
+                                <p class="break-words text-sm font-bold text-slate-900">{{ displayStudyLogLabel(log) }}</p>
+                                <p class="mt-0.5 text-xs text-slate-600">{{ log.set_count }}セット・{{ log.duration }}</p>
                             </div>
+                            <button type="button" class="min-h-[2.75rem] shrink-0 rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :disabled="studyBusy" @click="openDeleteStudyLogModal(log)">削除</button>
                         </div>
-                        <p v-else class="mt-3 text-sm text-gray-500">この日の記録はありません。</p>
                     </div>
                 </section>
 
@@ -1009,7 +843,7 @@ const deleteStudyLog = () => {
                                     <button type="button" class="glass-control" :aria-label="`${entry.activity.value}を1回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 1)">＋</button>
                                 </div>
                                 <div class="mt-3 flex items-center gap-2">
-                                    <button type="button" class="glass-control px-3 text-xs" :aria-label="`${entry.activity.value}を5回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 5)">+5回</button>
+                                    <button type="button" class="glass-control px-3 text-xs" :aria-label="`${entry.activity.value}を10回増やす`" :disabled="entry.form.repetitions >= 99999" @click="adjustExerciseRepetitions(entry, 10)">+10回</button>
                                     <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
                                         {{ entry.form.processing ? "保存中" : entry.log.value ? "更新" : "保存" }}
                                     </button>
@@ -1057,8 +891,6 @@ const deleteStudyLog = () => {
 
 .study-glass .study-panel,
 .study-glass .study-card,
-.study-glass .study-month,
-.study-glass .study-control-group,
 .glass-panel,
 .glass-selected,
 .glass-control {
@@ -1099,8 +931,7 @@ const deleteStudyLog = () => {
     opacity: 0.55;
 }
 
-.study-glass .study-panel,
-.study-glass .study-dialog {
+.study-glass .study-panel {
     border-radius: 1.5rem;
 }
 
@@ -1109,41 +940,8 @@ const deleteStudyLog = () => {
     border-radius: 1rem;
 }
 
-.study-glass .study-pill,
-.study-glass .study-action,
-.study-glass .study-month,
-.study-glass .study-stepper,
-.study-glass .study-control-group {
-    border-radius: 9999px;
-}
-
-.study-glass .study-control-group {
-    backdrop-filter: blur(18px) saturate(145%);
-}
-
-.study-glass .study-month :is(button, select),
-.study-glass .study-table :is(thead, tbody),
-.study-glass .study-stepper :is(button, input) {
+.study-glass .study-table :is(thead, tbody) {
     background-color: rgba(255, 255, 255, 0.28);
-}
-
-.study-glass .study-month button:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.65);
-}
-
-.study-glass .study-dialog {
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    background: linear-gradient(150deg, #fcfdff, #ebedff);
-    box-shadow: inset 0 1px 1px #fff, 0 20px 60px #1e28594d;
-}
-
-.study-glass .study-action {
-    background: linear-gradient(160deg, #4d56a8, #323b83);
-    box-shadow: inset 0 1px 1px #ffffff80, 0 4px 10px #353d8540;
-}
-
-.study-glass .study-action:hover:not(:disabled) {
-    filter: brightness(1.08);
 }
 
 .exercise-number {

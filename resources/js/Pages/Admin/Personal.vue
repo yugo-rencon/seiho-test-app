@@ -555,7 +555,7 @@ const deleteStudyLog = () => {
 
 <template>
     <PersonalToolsLayout title="個人管理">
-        <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8" :data-category="activeTab">
             <div class="mb-5 space-y-3">
                 <div class="flex items-center justify-between gap-3 px-1">
                     <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">個人管理</h1>
@@ -564,22 +564,22 @@ const deleteStudyLog = () => {
                     </Link>
                 </div>
 
-                <nav class="glass-panel grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
-                    <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
+                <nav class="glass-panel glass-nav grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
+                    <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
                         {{ tab.label }}
                     </button>
                 </nav>
             </div>
 
             <div v-if="activeTab === 'english' || activeTab === 'learning'" class="study-glass mobile-tab-content space-y-4">
-                <nav class="glass-panel mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
+                <nav class="glass-panel glass-nav mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
                         v-show="activeTab === 'english' || tab.key !== 'books'"
                         type="button"
                         class="rounded-full px-3 py-2 transition sm:px-5"
-                        :class="activeStudyTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
+                        :class="activeStudyTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'"
                         :aria-pressed="activeStudyTab === tab.key"
                         @click="activeStudyTab = tab.key"
                     >
@@ -591,7 +591,7 @@ const deleteStudyLog = () => {
                     <div class="glass-panel rounded-2xl p-4">
                         <div class="flex flex-wrap items-baseline justify-between gap-2">
                             <p class="text-xs font-semibold text-slate-600">{{ currentStudySummary.totalLabel }}</p>
-                            <p class="text-xl font-bold tabular-nums text-slate-900">{{ currentStudySummary.duration }}</p>
+                            <p class="category-accent text-xl font-bold tabular-nums">{{ currentStudySummary.duration }}</p>
                         </div>
                         <div v-if="currentStudyCategory === '学び' && visibleLearningBreakdown.length" class="mt-2 flex flex-wrap gap-1.5">
                             <span v-for="breakdown in visibleLearningBreakdown" :key="breakdown.label" class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
@@ -690,7 +690,7 @@ const deleteStudyLog = () => {
                             <div v-if="activeTab === 'english'" class="mb-3">
                                 <div class="mb-1 flex items-center justify-between gap-2">
                                     <span id="study-english-books" class="text-xs font-semibold text-slate-600">洋書</span>
-                                    <Link :href="route('admin.englishBooks.index')" class="text-xs font-semibold text-indigo-700 hover:underline">洋書管理</Link>
+                                    <Link :href="route('admin.englishBooks.index')" class="category-accent text-xs font-semibold hover:underline">洋書管理</Link>
                                 </div>
                                 <div v-if="readingEnglishBooks.length" role="group" aria-labelledby="study-english-books" class="grid grid-cols-1 gap-2">
                                     <button
@@ -698,7 +698,7 @@ const deleteStudyLog = () => {
                                         :key="book.english_book_id"
                                         type="button"
                                         class="min-h-[2.75rem] min-w-0 break-words rounded-xl px-3 py-2 text-left text-sm font-semibold [overflow-wrap:anywhere]"
-                                        :class="selectedEnglishBookId === String(book.english_book_id) ? 'glass-selected text-indigo-950' : 'bg-slate-100/65 text-slate-700 hover:bg-slate-100'"
+                                        :class="selectedEnglishBookId === String(book.english_book_id) ? 'glass-selected' : 'bg-slate-100/65 text-slate-700 hover:bg-slate-100'"
                                         :aria-pressed="selectedEnglishBookId === String(book.english_book_id)"
                                         @click="selectEnglishBook(book.english_book_id)"
                                     >
@@ -752,7 +752,7 @@ const deleteStudyLog = () => {
 
                     <div class="glass-panel mt-4 rounded-2xl p-4">
                         <p class="text-xs font-bold text-gray-500">洋書の累計読書時間</p>
-                        <p class="mt-1 break-words text-2xl font-bold tabular-nums text-slate-900">{{ totalBookReadingDuration }}</p>
+                        <p class="mt-1 break-words category-accent text-2xl font-bold tabular-nums">{{ totalBookReadingDuration }}</p>
                         <p class="mt-1 text-[11px] text-gray-500">読了した本も含む、全期間の読書時間</p>
                     </div>
                     <h3 class="mt-5 text-sm font-bold text-gray-700">読書中の本</h3>
@@ -786,13 +786,13 @@ const deleteStudyLog = () => {
             </div>
 
             <div v-if="activeTab === 'exercise'" class="mobile-tab-content space-y-4">
-                <nav class="glass-panel mobile-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
+                <nav class="glass-panel glass-nav mobile-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
                     <button
                         v-for="tab in exerciseTabs"
                         :key="tab.key"
                         type="button"
                         class="rounded-full px-5 py-2 transition"
-                        :class="activeExerciseTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
+                        :class="activeExerciseTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'"
                         :aria-pressed="activeExerciseTab === tab.key"
                         @click="activeExerciseTab = tab.key"
                     >
@@ -809,7 +809,7 @@ const deleteStudyLog = () => {
                         <div class="flex flex-wrap items-center justify-between gap-2 py-3">
                             <dt class="text-sm font-medium text-slate-600">連続記録</dt>
                             <dd class="flex flex-wrap items-baseline gap-2">
-                                <span class="text-xl font-bold tabular-nums text-slate-900">{{ exerciseStats.streak_count }}日</span>
+                                <span class="category-accent text-xl font-bold tabular-nums">{{ exerciseStats.streak_count }}日</span>
                                 <span v-if="exerciseStats.streak_until" class="text-xs text-slate-600">{{ String(exerciseStats.streak_until).replaceAll("-", "/") }} まで</span>
                             </dd>
                         </div>
@@ -931,13 +931,40 @@ const deleteStudyLog = () => {
 </template>
 
 <style scoped>
+[data-category="english"] {
+    --category-accent: #255482;
+    --category-tint: #e4eef9;
+}
+
+[data-category="exercise"] {
+    --category-accent: #27634f;
+    --category-tint: #e1f0e9;
+}
+
+[data-category="learning"] {
+    --category-accent: #624381;
+    --category-tint: #eee7f7;
+}
+
+.category-accent {
+    color: var(--category-accent);
+}
+
 .glass-panel {
     border: 1px solid #e6e9f0;
     background: rgba(255, 255, 255, 0.76);
 }
 
+.glass-nav {
+    border-color: rgba(255, 255, 255, 0.94);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 255, 0.64));
+    box-shadow: inset 0 1px 0 #fff, 0 3px 12px rgba(31, 41, 68, 0.08);
+}
+
 .glass-selected {
-    background: #e8ecf8;
+    background: linear-gradient(160deg, #ffffffdf, transparent 72%), var(--category-tint);
+    color: var(--category-accent);
+    box-shadow: inset 0 0 0 1px #ffffffd9, inset 0 -1px 0 #26395814, 0 2px 6px #26395815;
 }
 
 .glass-control {
@@ -950,7 +977,8 @@ const deleteStudyLog = () => {
 }
 
 .glass-save {
-    background: #354168;
+    background: linear-gradient(165deg, #ffffff26, transparent 70%), var(--category-accent);
+    box-shadow: inset 0 1px 0 #ffffff50, 0 2px 6px #2639581f;
 }
 
 @media (max-width: 639px) {
@@ -965,11 +993,11 @@ const deleteStudyLog = () => {
         bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
         left: max(0.75rem, env(safe-area-inset-left, 0px));
         border-color: rgba(255, 255, 255, 0.9);
-        background: rgba(248, 250, 255, 0.88);
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.88), rgba(248, 250, 255, 0.72));
         padding: 0.375rem;
-        box-shadow: 0 4px 20px rgba(31, 41, 68, 0.10);
-        -webkit-backdrop-filter: blur(18px);
-        backdrop-filter: blur(18px);
+        box-shadow: inset 0 1px 0 #fff, 0 4px 20px rgba(31, 41, 68, 0.10);
+        -webkit-backdrop-filter: blur(18px) saturate(120%);
+        backdrop-filter: blur(18px) saturate(120%);
     }
 
     .mobile-tab-bar > button {

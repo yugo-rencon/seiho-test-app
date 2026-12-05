@@ -21,8 +21,8 @@ defineEmits(["select"]);
                 <button
                     v-if="!cell.empty"
                     type="button"
-                    class="flex h-full w-full flex-col items-start gap-0.5 rounded-lg p-0.5 text-left transition hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 sm:p-1"
-                    :class="{ 'bg-indigo-50 ring-1 ring-inset ring-indigo-300': selectedDate === cell.date }"
+                    class="flex h-full w-full flex-col items-start gap-0.5 rounded-lg p-0.5 text-left transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--category-accent)] sm:p-1"
+                    :class="{ 'ring-1 ring-inset ring-[var(--category-accent)]': selectedDate === cell.date }"
                     :aria-pressed="selectedDate === cell.date"
                     :aria-current="cell.date === today ? 'date' : undefined"
                     :disabled="disabled"
@@ -33,7 +33,7 @@ defineEmits(["select"]);
                         v-for="entry in cell.entries"
                         :key="entry.key"
                         :title="entry.description"
-                        class="flex max-w-full items-center gap-0.5 rounded-md bg-indigo-100 px-0.5 text-[9px] font-semibold leading-4 text-indigo-900 sm:gap-1 sm:px-1.5 sm:text-xs"
+                        class="flex max-w-full items-center gap-0.5 calendar-badge rounded-md px-0.5 text-[9px] font-semibold leading-4 sm:gap-1 sm:px-1.5 sm:text-xs"
                     >
                         <span class="sr-only">{{ entry.description }}</span>
                         <span class="truncate" aria-hidden="true">{{ entry.label }}</span>
@@ -44,3 +44,11 @@ defineEmits(["select"]);
         </div>
     </div>
 </template>
+
+
+<style scoped>
+.calendar-badge {
+    background: var(--category-tint, #e8ecf8);
+    color: var(--category-accent, #354168);
+}
+</style>

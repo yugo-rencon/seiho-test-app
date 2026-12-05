@@ -112,13 +112,17 @@ const today = formatLocalDate(new Date());
 const selectedCalendarMonth = ref(today.slice(0, 7));
 const selectedCalendarDay = ref(today);
 const readingEnglishBooks = computed(() => props.englishBooks.filter((book) => book.status === "reading"));
-const defaultEnglishBookId = computed(() => String(readingEnglishBooks.value[0]?.english_book_id ?? ""));
-const selectedEnglishBookId = ref(defaultEnglishBookId.value);
+const preferredEnglishBookId = ref("");
+const selectedEnglishBookId = computed(() => {
+    const selectedBook = readingEnglishBooks.value.find((book) => String(book.english_book_id) === preferredEnglishBookId.value);
+
+    return String(selectedBook?.english_book_id ?? readingEnglishBooks.value[0]?.english_book_id ?? "");
+});
 const studyLogForm = useForm({
     studied_on: today,
     category: "英語",
     subcategory: "E資格",
-    english_book_id: defaultEnglishBookId.value,
+    english_book_id: selectedEnglishBookId.value,
     set_count: 1,
 });
 const deleteStudyLogForm = useForm({});
@@ -148,12 +152,12 @@ const englishBookStatusClass = (status) => {
     );
 };
 
-const selectEnglishBook = (bookId = "") => {
-    selectedEnglishBookId.value = bookId ? String(bookId) : "";
+const selectEnglishBook = (bookId) => {
+    preferredEnglishBookId.value = String(bookId);
     studyLogForm.clearErrors("english_book_id");
 };
 
-const recordWithEnglishBook = (bookId = "") => {
+const recordWithEnglishBook = (bookId) => {
     activeTab.value = "english";
     activeStudyTab.value = "input";
     selectEnglishBook(bookId);
@@ -438,6 +442,10 @@ const recordCalendarCells = computed(() => {
 });
 
 const submitStudyLog = () => {
+    if (studyBusy.value || (studyLogForm.category === "英語" && !selectedEnglishBookId.value)) {
+        return;
+    }
+
     studyLogForm.post(route("admin.personal.studyLogs.store"), {
         preserveScroll: true,
         onSuccess: async () => {
@@ -667,10 +675,10 @@ const deleteStudyLog = () => {
                     <form class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
                         <div class="flex items-center justify-between gap-2">
                             <label for="study-set-count" class="flex items-center gap-2 font-bold text-slate-900">
-                                <span class="h-2.5 w-2.5 rounded-full" :class="activeTab === 'english' ? 'bg-orange-400' : 'bg-sky-500'"></span>
+                                <span v-if="activeTab === 'learning'" class="h-2.5 w-2.5 rounded-full bg-sky-500"></span>
                                 {{ activeTab === "english" ? "英語のセット数を入力" : "E資格のセット数を入力" }}
                             </label>
-                            <p class="text-xs font-medium text-slate-600" role="status">
+                            <p v-if="activeTab === 'learning' || selectedEnglishBookId" class="text-xs font-medium text-slate-600" role="status">
                                 {{ studySaved ? "保存しました" : editableStudyLogs.length ? "記録済み" : "未記録" }}
                             </p>
                         </div>
@@ -685,27 +693,38 @@ const deleteStudyLog = () => {
                             </div>
                             <div v-if="activeTab === 'english'" class="mb-3">
                                 <div class="mb-1 flex items-center justify-between gap-2">
-                                    <label for="study-english-book" class="text-xs font-semibold text-slate-600">洋書（任意）</label>
+                                    <span id="study-english-books" class="text-xs font-semibold text-slate-600">洋書</span>
                                     <Link :href="route('admin.englishBooks.index')" class="text-xs font-semibold text-indigo-700 hover:underline">洋書管理</Link>
                                 </div>
-                                <select id="study-english-book" v-model="selectedEnglishBookId" class="w-full rounded-full border-0 bg-white/60 py-2 pl-3 pr-9 text-sm font-semibold text-slate-900">
-                                    <option value="">通常の英語学習</option>
-                                    <option v-for="book in readingEnglishBooks" :key="book.english_book_id" :value="String(book.english_book_id)">{{ book.title }}</option>
-                                </select>
-                                <p class="mt-1 text-xs text-slate-600">選んだ洋書または通常の英語学習にセット数を保存します。</p>
+                                <div v-if="readingEnglishBooks.length" role="group" aria-labelledby="study-english-books" class="grid grid-cols-1 gap-2">
+                                    <button
+                                        v-for="book in readingEnglishBooks"
+                                        :key="book.english_book_id"
+                                        type="button"
+                                        class="min-h-[2.75rem] min-w-0 break-words rounded-2xl px-3 py-2 text-left text-sm font-semibold [overflow-wrap:anywhere]"
+                                        :class="selectedEnglishBookId === String(book.english_book_id) ? 'glass-selected text-indigo-950' : 'bg-white/50 text-slate-700 hover:bg-white/80'"
+                                        :aria-pressed="selectedEnglishBookId === String(book.english_book_id)"
+                                        @click="selectEnglishBook(book.english_book_id)"
+                                    >
+                                        {{ book.title }}
+                                    </button>
+                                </div>
+                                <p v-else class="text-sm text-slate-600">洋書管理で本を「読書中」にすると記録できます。</p>
                             </div>
 
-                            <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
-                                <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
-                                <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
-                                <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
-                            </div>
-                            <div class="mt-3 flex items-center gap-2">
-                                <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
-                                <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
-                                    {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
-                                </button>
-                            </div>
+                            <template v-if="activeTab === 'learning' || selectedEnglishBookId">
+                                <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
+                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
+                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
+                                    <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
+                                </div>
+                                <div class="mt-3 flex items-center gap-2">
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
+                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                        {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
+                                    </button>
+                                </div>
+                            </template>
                         </fieldset>
                         <p v-for="(error, field) in studyLogForm.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
                     </form>

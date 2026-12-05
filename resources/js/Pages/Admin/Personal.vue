@@ -556,8 +556,8 @@ const deleteStudyLog = () => {
                 </Link>
             </div>
 
-            <nav class="mb-7 grid grid-cols-5 gap-1 rounded-xl bg-gray-100 p-1" aria-label="個人管理のカテゴリー">
-                <button v-for="tab in tabs" :key="tab.key" type="button" class="rounded-lg px-1 py-2.5 text-center text-sm font-semibold transition sm:px-3" :class="activeTab === tab.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'" @click="selectMainTab(tab.key)">
+            <nav class="mb-7 flex gap-1 rounded-xl bg-gray-100 p-1" aria-label="個人管理のカテゴリー">
+                <button v-for="tab in tabs" :key="tab.key" type="button" class="min-w-0 flex-1 rounded-lg px-1 py-2.5 text-center text-sm font-semibold transition sm:px-3" :class="activeTab === tab.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
                     {{ tab.label }}
                 </button>
             </nav>
@@ -914,6 +914,7 @@ const deleteStudyLog = () => {
     border-radius: 9999px;
     color: #273460;
     font-weight: 700;
+    touch-action: manipulation;
 }
 
 .glass-save {

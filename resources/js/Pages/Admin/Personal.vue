@@ -1,6 +1,6 @@
 <script setup>
 import { Link, useForm } from "@inertiajs/vue3";
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import PersonalActivityCalendar from "@/Components/PersonalActivityCalendar.vue";
 import PersonalToolsLayout from "@/Layouts/PersonalToolsLayout.vue";
 
@@ -51,8 +51,14 @@ const props = defineProps({
 });
 
 const activeTab = ref("english");
-const activeStudyTab = ref("daily");
-const activeExerciseTab = ref("daily");
+const selectedStudyTabs = reactive({ english: "input", learning: "input" });
+const activeStudyTab = computed({
+    get: () => selectedStudyTabs[activeTab.value],
+    set: (tab) => {
+        selectedStudyTabs[activeTab.value] = tab;
+    },
+});
+const activeExerciseTab = ref("input");
 
 const tabs = [
     { key: "english", label: "英語" },
@@ -68,6 +74,7 @@ const studyTabs = [
 ];
 
 const exerciseTabs = [
+    { key: "input", label: "入力" },
     { key: "daily", label: "日別" },
     { key: "summary", label: "記録" },
 ];
@@ -166,10 +173,6 @@ const recordWithEnglishBook = (bookId) => {
 
 const selectMainTab = (tabKey) => {
     activeTab.value = tabKey;
-
-    if (tabKey === "learning" && ["books", "input"].includes(activeStudyTab.value)) {
-        activeStudyTab.value = "daily";
-    }
 };
 
 const displayStudyLogLabel = (log) => {
@@ -477,6 +480,15 @@ const selectCalendarDay = (date) => {
     selectedCalendarMonth.value = date.slice(0, 7);
 };
 
+const selectExerciseDay = (date) => {
+    if (!date) {
+        return;
+    }
+
+    selectedExerciseDay.value = date;
+    selectedExerciseMonth.value = date.slice(0, 7);
+};
+
 const exerciseEntries = exerciseActivities.map((activity) => {
     const log = computed(() => selectedExerciseDayLogs.value.find((entry) => entry.activity === activity.value));
     const form = useForm({
@@ -562,25 +574,27 @@ const deleteStudyLog = () => {
 <template>
     <PersonalToolsLayout title="個人管理">
         <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-            <div class="mb-6 flex items-start justify-between gap-3">
-                <h1 class="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">個人管理</h1>
-                <Link :href="route('admin.index')" class="shrink-0 rounded px-1 py-2 text-xs text-gray-500 hover:text-gray-900 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-gray-500">
-                    管理画面
-                </Link>
+            <div class="glass-background mb-4 space-y-4 rounded-[2rem] p-3 sm:p-6">
+                <div class="flex items-center justify-between gap-3 px-1">
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">個人管理</h1>
+                    <Link :href="route('admin.index')" class="glass-panel shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-slate-700 transition hover:text-indigo-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+                        管理画面
+                    </Link>
+                </div>
+
+                <nav class="glass-panel grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
+                    <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
+                        {{ tab.label }}
+                    </button>
+                </nav>
             </div>
 
-            <nav class="mb-7 flex gap-1 rounded-xl bg-gray-100 p-1" aria-label="個人管理のカテゴリー">
-                <button v-for="tab in tabs" :key="tab.key" type="button" class="min-w-0 flex-1 rounded-lg px-1 py-2.5 text-center text-sm font-semibold transition sm:px-3" :class="activeTab === tab.key ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
-                    {{ tab.label }}
-                </button>
-            </nav>
-
             <div v-if="activeTab === 'english' || activeTab === 'learning'" class="glass-background study-glass mobile-tab-content space-y-4 rounded-[2rem] p-3 sm:p-6">
-                <nav class="glass-panel mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-2'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
+                <nav class="glass-panel mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
-                        v-show="activeTab === 'english' || ['daily', 'record'].includes(tab.key)"
+                        v-show="activeTab === 'english' || tab.key !== 'books'"
                         type="button"
                         class="rounded-full px-3 py-2 transition sm:px-5"
                         :class="activeStudyTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
@@ -667,11 +681,11 @@ const deleteStudyLog = () => {
                             <h3 class="text-lg font-bold text-slate-900">{{ selectedDayLabel }}の記録</h3>
                             <p class="text-xs text-slate-600">合計 {{ dailyStudySetCount }}セット（{{ dailyStudySetCount * 15 }}分）</p>
                         </div>
-                        <button v-if="activeTab === 'english'" type="button" class="glass-save rounded-full px-4 py-2 text-sm font-bold text-white" :disabled="studyBusy" @click="activeStudyTab = 'input'">この日に入力</button>
+                        <button type="button" class="glass-save rounded-full px-4 py-2 text-sm font-bold text-white" :disabled="studyBusy" @click="activeStudyTab = 'input'">この日に入力</button>
                     </div>
                 </section>
 
-                <section v-if="(activeTab === 'english' && activeStudyTab === 'input') || (activeTab === 'learning' && activeStudyTab === 'daily')" :class="{ 'mx-auto max-w-lg': activeTab === 'english' }">
+                <section v-if="activeStudyTab === 'input'" class="mx-auto max-w-lg">
                     <form class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
                         <div class="flex items-center justify-between gap-2">
                             <label for="study-set-count" class="flex items-center gap-2 font-bold text-slate-900">
@@ -684,10 +698,11 @@ const deleteStudyLog = () => {
                         </div>
 
                         <fieldset :disabled="studyBusy" class="mt-3 sm:max-w-lg">
-                            <div v-if="activeTab === 'english'" class="mb-4">
+                            <div class="mb-4">
                                 <label for="study-input-date" class="text-xs font-semibold text-slate-600">日付</label>
                                 <div class="mt-1 flex items-center gap-2">
-                                    <input id="study-input-date" type="date" required :value="selectedCalendarDay" class="min-w-0 flex-1 rounded-full border-0 bg-white/60 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectCalendarDay($event.target.value)" />
+                                    <input id="study-input-date" type="date" required :value="selectedCalendarDay" class="min-w-0 flex-1 rounded-full border-0 bg-white/60 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectCalendarDay($event.target.value || ($event.target.value = selectedCalendarDay))" />
+                                    <button type="button" class="glass-control shrink-0 px-3 text-xs" @click="selectCalendarDay(addDays(today, -1))">昨日</button>
                                     <button type="button" class="glass-control shrink-0 px-3 text-xs" @click="selectCalendarDay(today)">今日</button>
                                 </div>
                             </div>
@@ -793,7 +808,7 @@ const deleteStudyLog = () => {
             </div>
 
             <div v-if="activeTab === 'exercise'" class="glass-background mobile-tab-content space-y-4 rounded-[2rem] p-3 sm:p-6">
-                <nav class="glass-panel mobile-tab-bar grid grid-cols-2 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
+                <nav class="glass-panel mobile-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
                     <button
                         v-for="tab in exerciseTabs"
                         :key="tab.key"
@@ -856,14 +871,34 @@ const deleteStudyLog = () => {
                         :selected-date="selectedExerciseDay"
                         :today="today"
                         :disabled="exerciseBusy"
-                        @select="selectedExerciseDay = $event"
+                        @select="selectExerciseDay"
                     />
 
-                    <div class="px-1">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-1">
                         <h3 class="text-lg font-bold text-slate-900">{{ formatDateLabel(selectedExerciseDay) }}の記録</h3>
-                        <p class="text-xs text-slate-600">種目ごとに、その日の合計回数を保存します。</p>
+                        <button type="button" class="glass-save rounded-full px-4 py-2 text-sm font-bold text-white" :disabled="exerciseBusy" @click="activeExerciseTab = 'input'">この日に入力</button>
                     </div>
+                    <div class="glass-panel rounded-3xl p-4 sm:p-5">
+                        <ul v-if="selectedExerciseDayLogs.length" class="divide-y divide-slate-200">
+                            <li v-for="log in selectedExerciseDayLogs" :key="log.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+                                <span class="font-bold text-slate-900">{{ log.activity }}</span>
+                                <span class="text-slate-700">{{ log.repetitions == null ? (log.completed ? "実施済み" : "未実施") : `${log.repetitions}回` }}</span>
+                            </li>
+                        </ul>
+                        <p v-else class="text-sm text-slate-600">この日の運動記録はありません。</p>
+                    </div>
+                </section>
 
+                <section v-if="activeExerciseTab === 'input'" class="space-y-4">
+                    <div class="glass-panel mx-auto max-w-lg rounded-3xl p-4 sm:p-5">
+                        <label for="exercise-input-date" class="text-xs font-semibold text-slate-600">日付</label>
+                        <div class="mt-1 flex items-center gap-2">
+                            <input id="exercise-input-date" type="date" :value="selectedExerciseDay" :disabled="exerciseBusy" class="min-w-0 flex-1 rounded-full border-0 bg-white/60 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectExerciseDay($event.target.value || ($event.target.value = selectedExerciseDay))" />
+                            <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(addDays(today, -1))">昨日</button>
+                            <button type="button" class="glass-control shrink-0 px-3 text-xs" :disabled="exerciseBusy" @click="selectExerciseDay(today)">今日</button>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-600">種目ごとに、その日の合計回数を保存します。</p>
+                    </div>
                     <div class="grid gap-3 sm:grid-cols-2">
                         <form v-for="entry in exerciseEntries" :key="entry.activity.value" class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitExerciseLog(entry)">
                             <div class="flex items-center justify-between gap-2">

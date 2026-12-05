@@ -88,6 +88,8 @@ class PersonalAdminController extends Controller
                 return [
                     'month' => $month,
                     'month_label' => $monthLogs->first()->studied_on->format('Y/m'),
+                    'english_minutes' => $englishMinutes,
+                    'learning_minutes' => $learningMinutes,
                     'english_duration' => $this->formatDuration($englishMinutes),
                     'learning_duration' => $this->formatDuration($learningMinutes),
                 ];

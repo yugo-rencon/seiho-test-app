@@ -36,7 +36,8 @@ defineEmits(["select"]);
                         class="flex max-w-full items-center gap-0.5 calendar-badge rounded-md px-0.5 text-[9px] font-semibold leading-4 sm:gap-1 sm:px-1.5 sm:text-xs"
                     >
                         <span class="sr-only">{{ entry.description }}</span>
-                        <span class="truncate" aria-hidden="true">{{ entry.label }}</span>
+                        <span v-if="entry.shortLabel" class="shrink-0 sm:hidden" aria-hidden="true">{{ entry.shortLabel }}</span>
+                        <span class="truncate" :class="{ 'hidden sm:inline': entry.shortLabel }" aria-hidden="true">{{ entry.label }}</span>
                         <span v-if="entry.value != null" class="shrink-0 tabular-nums" aria-hidden="true">{{ entry.value }}</span>
                     </span>
                 </button>

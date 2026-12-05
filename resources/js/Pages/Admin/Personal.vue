@@ -82,10 +82,12 @@ const exerciseTabs = [
 const exerciseActivities = [
     {
         value: "腕立て",
+        shortLabel: "腕",
         statsKey: "push_up",
     },
     {
         value: "スクワット",
+        shortLabel: "ス",
         statsKey: "squat",
     },
 ];
@@ -163,7 +165,7 @@ const selectMainTab = (tabKey) => {
 
 const displayStudyLogLabel = (log) => {
     if (log.category === "英語" && log.english_book_title) {
-        return `英語 洋書：${log.english_book_title}`;
+        return log.english_book_title;
     }
 
     if (log.subcategory) {
@@ -270,12 +272,54 @@ const selectedCurrentStudyDayLogs = computed(() => {
 });
 
 const selectedExerciseDayLogs = computed(() => {
-    return props.exerciseLogsByDay[selectedExerciseDay.value] || [];
+    const logs = props.exerciseLogsByDay[selectedExerciseDay.value] || [];
+    return exerciseActivities.flatMap(({ value }) => logs.filter((log) => log.activity === value));
 });
 
 const visibleLearningBreakdown = computed(() => {
     return (props.stats.learning_breakdown || []).filter((breakdown) => breakdown.label !== "DS検定");
 });
+
+const monthlyChart = ref(null);
+const monthlyStudyRows = computed(() => {
+    const category = currentStudyCategory.value === "学び" ? "learning" : "english";
+
+    return props.monthlySummaries.map((summary) => ({
+        month: summary.month,
+        label: summary.month_label,
+        minutes: summary[`${category}_minutes`],
+        duration: summary[`${category}_duration`],
+    }));
+});
+
+const monthlyChartRows = computed(() => {
+    const rows = monthlyStudyRows.value;
+    if (!rows.length) {
+        return [];
+    }
+
+    const rowsByMonth = new Map(rows.map((row) => [row.month, row]));
+    const months = [];
+    for (let month = rows.at(-1).month; month <= rows[0].month; month = moveMonth(month, 1)) {
+        months.push(rowsByMonth.get(month) || { month, label: month.replace("-", "/"), minutes: 0, duration: "0分" });
+    }
+
+    return months;
+});
+
+const monthlyChartMaxHours = computed(() => Math.max(1, Math.ceil(
+    monthlyChartRows.value.reduce((max, row) => Math.max(max, row.minutes), 0) / 60,
+)));
+
+watch([monthlyChart, currentStudyCategory, () => monthlyChartRows.value.at(-1)?.month], ([chart]) => {
+    if (chart) {
+        chart.scrollLeft = chart.scrollWidth - chart.clientWidth;
+    }
+}, { flush: "post" });
+
+const moveMonthlyChart = (direction) => {
+    monthlyChart.value?.scrollBy({ left: direction * monthlyChart.value.clientWidth, behavior: "auto" });
+};
 
 const editableStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filter((log) => {
     if (currentStudyCategory.value === "学び") {
@@ -386,23 +430,47 @@ const buildActivityCalendar = (selectedMonth, entriesForDate) => {
 
 const calendarCells = computed(() => {
     const isLearning = currentStudyCategory.value === "学び";
-    const label = isLearning ? "資格" : "英語";
-    const field = isLearning ? "learning_sets" : "english_sets";
 
     return buildActivityCalendar(selectedCalendarMonth.value, (date) => {
-        const value = dailySummaryByDay.value[date]?.[field];
-        return value > 0 ? [{ key: field, label, value, description: `${label} ${value}セット` }] : [];
+        if (!isLearning) {
+            const value = dailySummaryByDay.value[date]?.english_sets;
+            return value > 0 ? [{ key: "english_sets", label: "英語", value, description: `英語 ${value}セット` }] : [];
+        }
+
+        const setsByQualification = new Map();
+        for (const log of props.studyLogsByDay[date] || []) {
+            if (log.category !== "学び") {
+                continue;
+            }
+
+            const label = log.subcategory || "資格";
+            setsByQualification.set(label, (setsByQualification.get(label) || 0) + (Number(log.set_count) || 0));
+        }
+
+        return Array.from(setsByQualification)
+            .filter(([, value]) => value > 0)
+            .map(([label, value]) => ({
+                key: label,
+                label,
+                shortLabel: label === "E資格" ? "E" : undefined,
+                value,
+                description: `${label} ${value}セット`,
+            }));
     });
 });
 
-const exerciseCalendarCells = computed(() => buildActivityCalendar(selectedExerciseMonth.value, (date) =>
-    (exerciseSummaryByDay.value[date] || []).map((log) => ({
-        key: log.id,
-        label: log.activity,
-        value: log.repetitions,
-        description: log.repetitions == null ? log.activity : `${log.activity} ${log.repetitions}回`,
-    })),
-));
+const exerciseCalendarCells = computed(() => buildActivityCalendar(selectedExerciseMonth.value, (date) => {
+    const logs = exerciseSummaryByDay.value[date] || [];
+    return exerciseActivities.flatMap(({ value, shortLabel }) =>
+        logs.filter((log) => log.activity === value).map((log) => ({
+            key: log.id,
+            label: value,
+            shortLabel,
+            value: log.repetitions,
+            description: log.repetitions == null ? value : `${value} ${log.repetitions}回`,
+        })),
+    );
+}));
 
 const recordCalendarCells = computed(() => {
     const [year, month] = recordCalendarMonth.value.split("-").map(Number);
@@ -594,25 +662,41 @@ const deleteStudyLog = () => {
                         </div>
                     </div>
 
-                    <div class="mt-4">
-                        <h2 class="text-sm font-bold text-gray-900">月別{{ currentStudySummary.label }}時間</h2>
-                        <div class="study-table mt-2 overflow-auto rounded-lg border border-gray-100">
-                            <table class="w-full table-fixed divide-y divide-slate-100 text-xs sm:text-sm">
-                                <colgroup>
-                                    <col class="w-[34%] sm:w-auto" />
-                                    <col class="w-[66%] sm:w-auto" />
-                                </colgroup>
-                                <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
+                    <div>
+                        <h2 id="monthly-study-heading" class="px-1 text-base font-semibold text-slate-900">月別{{ currentStudySummary.label }}時間</h2>
+                        <div v-if="monthlyChartRows.length" class="glass-panel mt-2 rounded-2xl p-3 sm:p-4">
+                            <div class="mb-1 flex items-center justify-between gap-2">
+                                <span class="text-xs tabular-nums text-slate-600">{{ monthlyChartMaxHours }}時間</span>
+                                <div v-if="monthlyChartRows.length > 4" class="flex gap-1" :class="{ 'sm:hidden': monthlyChartRows.length <= 6 }">
+                                    <button type="button" class="glass-control px-3 text-xs" @click="moveMonthlyChart(-1)">過去へ</button>
+                                    <button type="button" class="glass-control px-3 text-xs" @click="moveMonthlyChart(1)">最近へ</button>
+                                </div>
+                            </div>
+                            <div ref="monthlyChart" tabindex="0" role="region" aria-label="月別学習時間の棒グラフ" class="snap-x overflow-x-auto rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--category-accent)]">
+                                <ul class="flex">
+                                    <li v-for="row in monthlyChartRows" :key="row.month" :title="`${row.label}：${row.duration}`" class="w-1/4 shrink-0 snap-start sm:w-1/6">
+                                        <span class="sr-only">{{ row.label }} {{ row.duration }}</span>
+                                        <div aria-hidden="true" class="flex h-28 items-end justify-center border-y border-slate-200 bg-slate-50/60">
+                                            <div class="monthly-study-bar w-1/2 max-w-10 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></div>
+                                        </div>
+                                        <p aria-hidden="true" class="py-2 text-center text-xs tabular-nums text-slate-600">{{ row.label }}</p>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="glass-panel mt-2 overflow-hidden rounded-2xl">
+                            <table class="w-full divide-y divide-slate-200 text-sm" aria-labelledby="monthly-study-heading">
+                                <thead class="bg-slate-100/75 text-left text-xs font-semibold text-slate-600">
                                     <tr>
-                                        <th class="whitespace-nowrap px-1.5 py-2 sm:px-4 sm:py-3">月</th>
-                                        <th class="whitespace-nowrap px-1 py-2 text-right sm:px-4 sm:py-3">{{ currentStudySummary.label }}</th>
+                                        <th scope="col" class="px-4 py-2.5 sm:px-5">年月</th>
+                                        <th scope="col" class="px-4 py-2.5 text-right sm:px-5">学習時間</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
-                                    <tr v-for="summary in monthlySummaries" :key="summary.month">
-                                        <td class="whitespace-nowrap px-1.5 py-2 font-semibold text-gray-900 sm:px-4 sm:py-3">{{ summary.month_label }}</td>
-                                        <td class="whitespace-nowrap px-1 py-2 text-right font-semibold tabular-nums text-slate-800 sm:px-4 sm:py-3">
-                                            {{ currentStudyCategory === "学び" ? summary.learning_duration : summary.english_duration }}
+                                    <tr v-for="row in monthlyStudyRows" :key="row.month">
+                                        <th scope="row" class="whitespace-nowrap px-4 py-3 text-left font-medium tabular-nums text-slate-700 sm:px-5">{{ row.label }}</th>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums sm:px-5" :class="row.minutes === 0 ? 'text-slate-500' : 'font-semibold text-slate-900'">
+                                            {{ row.duration }}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -716,15 +800,14 @@ const deleteStudyLog = () => {
                     </form>
                 </section>
 
-                <section v-if="activeStudyTab === 'daily' && selectedCurrentStudyDayLogs.length" class="glass-panel rounded-2xl p-4 sm:p-5">
-                    <h4 class="text-sm font-bold text-slate-900">保存済みの内訳</h4>
-                    <ul class="mt-2 divide-y divide-slate-200">
-                        <li v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="flex min-w-0 items-center justify-between gap-3 py-2">
+                <section v-if="activeStudyTab === 'daily' && selectedCurrentStudyDayLogs.length" class="glass-panel rounded-2xl px-4 py-1 sm:px-5">
+                    <ul class="divide-y divide-slate-200">
+                        <li v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="flex items-center justify-between gap-3 py-2.5">
                             <div class="min-w-0">
-                                <p class="break-words text-sm font-bold text-slate-900">{{ displayStudyLogLabel(log) }}</p>
-                                <p class="mt-0.5 text-xs text-slate-600">{{ log.set_count }}セット・{{ log.duration }}</p>
+                                <p class="text-sm font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]">{{ displayStudyLogLabel(log) }}</p>
+                                <p class="mt-1 text-xs tabular-nums text-slate-600">{{ log.set_count }}セット・{{ log.duration }}</p>
                             </div>
-                            <button type="button" class="min-h-[2.75rem] shrink-0 rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :disabled="studyBusy" @click="openDeleteStudyLogModal(log)">削除</button>
+                            <button type="button" class="min-h-[2.75rem] min-w-[2.75rem] shrink-0 rounded-full text-xs font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-800" :aria-label="`${displayStudyLogLabel(log)}の記録を削除`" :disabled="studyBusy" @click="openDeleteStudyLogModal(log)">削除</button>
                         </li>
                     </ul>
                 </section>
@@ -839,19 +922,25 @@ const deleteStudyLog = () => {
                         :disabled="exerciseBusy"
                         @select="selectExerciseDay"
                     />
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-slate-600 sm:hidden">
+                        <span v-for="activity in exerciseActivities" :key="activity.value">{{ activity.shortLabel }}＝{{ activity.value }}</span>
+                    </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 px-1">
                         <h3 class="text-lg font-bold text-slate-900">{{ formatDateLabel(selectedExerciseDay) }}の記録</h3>
                         <button type="button" class="glass-save rounded-full px-4 py-2 text-sm font-bold text-white" :disabled="exerciseBusy" @click="activeExerciseTab = 'input'">この日に入力</button>
                     </div>
-                    <div class="glass-panel rounded-2xl p-4 sm:p-5">
+                    <div class="glass-panel rounded-2xl px-4 py-1 sm:px-5">
                         <ul v-if="selectedExerciseDayLogs.length" class="divide-y divide-slate-200">
-                            <li v-for="log in selectedExerciseDayLogs" :key="log.id" class="flex items-center justify-between gap-3 py-2 text-sm">
-                                <span class="font-bold text-slate-900">{{ log.activity }}</span>
-                                <span class="text-slate-700">{{ log.repetitions == null ? (log.completed ? "実施済み" : "未実施") : `${log.repetitions}回` }}</span>
+                            <li v-for="log in selectedExerciseDayLogs" :key="log.id" class="flex items-baseline justify-between gap-3 py-2.5 text-sm">
+                                <span class="font-semibold text-slate-900">{{ log.activity }}</span>
+                                <span v-if="log.repetitions != null" class="shrink-0 font-semibold tabular-nums text-slate-900">
+                                    {{ Number(log.repetitions).toLocaleString() }}<span class="ml-0.5 text-xs font-normal text-slate-600">回</span>
+                                </span>
+                                <span v-else class="text-xs text-slate-600">{{ log.completed ? "実施済み" : "未実施" }}</span>
                             </li>
                         </ul>
-                        <p v-else class="text-sm text-slate-600">この日の運動記録はありません。</p>
+                        <p v-else class="py-2.5 text-sm text-slate-600">この日の運動記録はありません。</p>
                     </div>
                 </section>
 
@@ -950,6 +1039,10 @@ const deleteStudyLog = () => {
     color: var(--category-accent);
 }
 
+.monthly-study-bar {
+    background: var(--category-accent);
+}
+
 .glass-panel {
     border: 1px solid #e6e9f0;
     background: rgba(255, 255, 255, 0.76);
@@ -968,7 +1061,7 @@ const deleteStudyLog = () => {
 }
 
 .record-choice {
-    border: 1px solid #cbd5e1;
+    border: 1px solid #dce2eb;
 }
 
 .record-choice:not(.glass-selected) {
@@ -981,7 +1074,8 @@ const deleteStudyLog = () => {
 }
 
 .record-choice.glass-selected {
-    border-color: var(--category-accent);
+    border-color: color-mix(in srgb, var(--category-accent) 16%, #e6e9f0);
+    box-shadow: none;
 }
 
 .glass-control {

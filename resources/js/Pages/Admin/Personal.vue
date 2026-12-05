@@ -61,6 +61,7 @@ const tabs = [
 ];
 
 const studyTabs = [
+    { key: "input", label: "入力" },
     { key: "daily", label: "日別" },
     { key: "books", label: "洋書" },
     { key: "record", label: "記録" },
@@ -154,16 +155,15 @@ const selectEnglishBook = (bookId = "") => {
 
 const recordWithEnglishBook = (bookId = "") => {
     activeTab.value = "english";
-    activeStudyTab.value = "daily";
+    activeStudyTab.value = "input";
     selectEnglishBook(bookId);
-    selectedCalendarMonth.value = today.slice(0, 7);
     selectCalendarDay(today);
 };
 
 const selectMainTab = (tabKey) => {
     activeTab.value = tabKey;
 
-    if (tabKey === "learning" && activeStudyTab.value === "books") {
+    if (tabKey === "learning" && ["books", "input"].includes(activeStudyTab.value)) {
         activeStudyTab.value = "daily";
     }
 };
@@ -296,7 +296,7 @@ const editableStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filte
     return (Number(log.english_book_id) || null) === (Number(selectedEnglishBookId.value) || null);
 }));
 const editableStudyLog = computed(() => editableStudyLogs.value.length === 1 ? editableStudyLogs.value[0] : null);
-const otherStudyLogs = computed(() => selectedCurrentStudyDayLogs.value.filter((log) => log.id !== editableStudyLog.value?.id));
+const dailyStudySetCount = computed(() => selectedCurrentStudyDayLogs.value.reduce((total, log) => total + (Number(log.set_count) || 0), 0));
 const selectedStudySetCount = computed(() => editableStudyLogs.value.reduce((total, log) => total + (Number(log.set_count) || 0), 0));
 const studyBusy = computed(() => studyLogForm.processing || deleteStudyLogForm.processing);
 const studySaved = ref(false);
@@ -461,7 +461,12 @@ watch(
 );
 
 const selectCalendarDay = (date) => {
+    if (!date) {
+        return;
+    }
+
     selectedCalendarDay.value = date;
+    selectedCalendarMonth.value = date.slice(0, 7);
 };
 
 const exerciseEntries = exerciseActivities.map((activity) => {
@@ -562,12 +567,12 @@ const deleteStudyLog = () => {
                 </button>
             </nav>
 
-            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="glass-background study-glass space-y-4 rounded-[2rem] p-3 sm:p-6">
-                <div class="glass-panel grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-3' : 'grid-cols-2'">
+            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="glass-background study-glass mobile-tab-content space-y-4 rounded-[2rem] p-3 sm:p-6">
+                <nav class="glass-panel mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-2'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
-                        v-show="activeTab === 'english' || tab.key !== 'books'"
+                        v-show="activeTab === 'english' || ['daily', 'record'].includes(tab.key)"
                         type="button"
                         class="rounded-full px-3 py-2 transition sm:px-5"
                         :class="activeStudyTab === tab.key ? 'glass-selected text-indigo-950' : 'text-slate-700 hover:bg-white/60'"
@@ -576,7 +581,7 @@ const deleteStudyLog = () => {
                     >
                         {{ tab.label }}
                     </button>
-                </div>
+                </nav>
 
                 <section v-if="activeStudyTab === 'record'" class="study-panel mb-5 rounded-xl border border-gray-100 bg-white p-3 shadow-sm sm:p-4">
                     <div class="study-card rounded-xl border p-3" :class="currentStudyTheme.colorClass">
@@ -649,59 +654,74 @@ const deleteStudyLog = () => {
                         @select="selectCalendarDay"
                     />
 
-                    <div class="px-1">
-                        <h3 class="text-lg font-bold text-slate-900">{{ selectedDayLabel }}の記録</h3>
-                        <p class="text-xs text-slate-600">その日の合計セット数を保存します。1セットは15分です。</p>
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900">{{ selectedDayLabel }}の記録</h3>
+                            <p class="text-xs text-slate-600">合計 {{ dailyStudySetCount }}セット（{{ dailyStudySetCount * 15 }}分）</p>
+                        </div>
+                        <button v-if="activeTab === 'english'" type="button" class="glass-save rounded-full px-4 py-2 text-sm font-bold text-white" :disabled="studyBusy" @click="activeStudyTab = 'input'">この日に入力</button>
                     </div>
+                </section>
 
-                    <div class="grid items-start gap-3 sm:grid-cols-2">
-                        <form class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="study-set-count" class="flex items-center gap-2 font-bold text-slate-900">
-                                    <span class="h-2.5 w-2.5 rounded-full" :class="activeTab === 'english' ? 'bg-orange-400' : 'bg-sky-500'"></span>
-                                    {{ activeTab === "english" ? "英語" : "E資格" }}
-                                </label>
-                                <p class="text-xs font-medium text-slate-600" role="status">
-                                    {{ studySaved ? "保存しました" : editableStudyLogs.length ? "記録済み" : "未記録" }}
-                                </p>
+                <section v-if="(activeTab === 'english' && activeStudyTab === 'input') || (activeTab === 'learning' && activeStudyTab === 'daily')" :class="{ 'mx-auto max-w-lg': activeTab === 'english' }">
+                    <form class="glass-panel rounded-3xl p-4 sm:p-5" @submit.prevent="submitStudyLog">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="study-set-count" class="flex items-center gap-2 font-bold text-slate-900">
+                                <span class="h-2.5 w-2.5 rounded-full" :class="activeTab === 'english' ? 'bg-orange-400' : 'bg-sky-500'"></span>
+                                {{ activeTab === "english" ? "英語のセット数を入力" : "E資格のセット数を入力" }}
+                            </label>
+                            <p class="text-xs font-medium text-slate-600" role="status">
+                                {{ studySaved ? "保存しました" : editableStudyLogs.length ? "記録済み" : "未記録" }}
+                            </p>
+                        </div>
+
+                        <fieldset :disabled="studyBusy" class="mt-3 sm:max-w-lg">
+                            <div v-if="activeTab === 'english'" class="mb-4">
+                                <label for="study-input-date" class="text-xs font-semibold text-slate-600">日付</label>
+                                <div class="mt-1 flex items-center gap-2">
+                                    <input id="study-input-date" type="date" required :value="selectedCalendarDay" class="min-w-0 flex-1 rounded-full border-0 bg-white/60 px-3 py-2 text-sm font-semibold text-slate-900" @change="selectCalendarDay($event.target.value)" />
+                                    <button type="button" class="glass-control shrink-0 px-3 text-xs" @click="selectCalendarDay(today)">今日</button>
+                                </div>
+                            </div>
+                            <div v-if="activeTab === 'english'" class="mb-3">
+                                <div class="mb-1 flex items-center justify-between gap-2">
+                                    <label for="study-english-book" class="text-xs font-semibold text-slate-600">洋書（任意）</label>
+                                    <Link :href="route('admin.englishBooks.index')" class="text-xs font-semibold text-indigo-700 hover:underline">洋書管理</Link>
+                                </div>
+                                <select id="study-english-book" v-model="selectedEnglishBookId" class="w-full rounded-full border-0 bg-white/60 py-2 pl-3 pr-9 text-sm font-semibold text-slate-900">
+                                    <option value="">通常の英語学習</option>
+                                    <option v-for="book in readingEnglishBooks" :key="book.english_book_id" :value="String(book.english_book_id)">{{ book.title }}</option>
+                                </select>
+                                <p class="mt-1 text-xs text-slate-600">選んだ洋書または通常の英語学習にセット数を保存します。</p>
                             </div>
 
-                            <fieldset :disabled="studyBusy" class="mt-3">
-                                <div v-if="activeTab === 'english'" class="mb-3">
-                                    <div class="mb-1 flex items-center justify-between gap-2">
-                                        <label for="study-english-book" class="text-xs font-semibold text-slate-600">洋書（任意）</label>
-                                        <Link :href="route('admin.englishBooks.index')" class="text-xs font-semibold text-indigo-700 hover:underline">洋書管理</Link>
-                                    </div>
-                                    <select id="study-english-book" v-model="selectedEnglishBookId" class="w-full rounded-full border-0 bg-white/60 py-2 pl-3 pr-9 text-sm font-semibold text-slate-900">
-                                        <option value="">通常の英語学習</option>
-                                        <option v-for="book in readingEnglishBooks" :key="book.english_book_id" :value="String(book.english_book_id)">{{ book.title }}</option>
-                                    </select>
-                                </div>
+                            <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
+                                <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
+                                <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
+                                <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
+                            </div>
+                            <div class="mt-3 flex items-center gap-2">
+                                <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
+                                <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                    {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
+                                </button>
+                            </div>
+                        </fieldset>
+                        <p v-for="(error, field) in studyLogForm.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
+                    </form>
+                </section>
 
-                                <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-full bg-white/40 p-1">
-                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
-                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
-                                    <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
-                                </div>
-                                <div class="mt-3 flex items-center gap-2">
-                                    <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
-                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
-                                        {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
-                                    </button>
-                                    <button v-if="editableStudyLog" type="button" class="min-h-[2.75rem] rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" @click="openDeleteStudyLogModal(editableStudyLog)">削除</button>
-                                </div>
-                            </fieldset>
-                            <p v-for="(error, field) in studyLogForm.errors" :key="field" role="alert" class="mt-2 text-xs text-rose-800">{{ error }}</p>
-                        </form>
-
-                        <div v-for="log in otherStudyLogs" :key="log.id" class="glass-panel flex min-w-0 items-center justify-between gap-3 rounded-3xl p-4 sm:p-5">
+                <section v-if="activeStudyTab === 'daily' && selectedCurrentStudyDayLogs.length" class="glass-panel rounded-3xl p-4 sm:p-5">
+                    <h4 class="text-sm font-bold text-slate-900">保存済みの内訳</h4>
+                    <ul class="mt-2 divide-y divide-slate-200">
+                        <li v-for="log in selectedCurrentStudyDayLogs" :key="log.id" class="flex min-w-0 items-center justify-between gap-3 py-2">
                             <div class="min-w-0">
                                 <p class="break-words text-sm font-bold text-slate-900">{{ displayStudyLogLabel(log) }}</p>
                                 <p class="mt-0.5 text-xs text-slate-600">{{ log.set_count }}セット・{{ log.duration }}</p>
                             </div>
                             <button type="button" class="min-h-[2.75rem] shrink-0 rounded-full px-2 text-xs font-semibold text-rose-800 hover:bg-white/60" :disabled="studyBusy" @click="openDeleteStudyLogModal(log)">削除</button>
-                        </div>
-                    </div>
+                        </li>
+                    </ul>
                 </section>
 
                 <section v-if="activeTab === 'english' && activeStudyTab === 'books'" class="glass-panel mb-6 min-w-0 rounded-3xl p-3 sm:p-5">
@@ -753,8 +773,8 @@ const deleteStudyLog = () => {
                 </section>
             </div>
 
-            <div v-if="activeTab === 'exercise'" class="glass-background space-y-4 rounded-[2rem] p-3 sm:p-6">
-                <div class="glass-panel grid grid-cols-2 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit">
+            <div v-if="activeTab === 'exercise'" class="glass-background mobile-tab-content space-y-4 rounded-[2rem] p-3 sm:p-6">
+                <nav class="glass-panel mobile-tab-bar grid grid-cols-2 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
                     <button
                         v-for="tab in exerciseTabs"
                         :key="tab.key"
@@ -766,7 +786,7 @@ const deleteStudyLog = () => {
                     >
                         {{ tab.label }}
                     </button>
-                </div>
+                </nav>
 
                 <section v-if="activeExerciseTab === 'summary'" class="glass-panel rounded-3xl p-4 sm:p-5">
                     <div class="mb-3 flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-gray-900">
@@ -882,6 +902,26 @@ const deleteStudyLog = () => {
 </template>
 
 <style scoped>
+@media (max-width: 639px) {
+    .mobile-tab-content {
+        margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .mobile-tab-bar {
+        position: fixed;
+        z-index: 40;
+        right: max(0.75rem, env(safe-area-inset-right, 0px));
+        bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        left: max(0.75rem, env(safe-area-inset-left, 0px));
+        padding: 0.375rem;
+    }
+
+    .mobile-tab-bar > button {
+        min-height: 2.75rem;
+        padding-inline: 0.25rem;
+    }
+}
+
 .glass-background {
     background:
         radial-gradient(ellipse at 9% 5%, #d4f9f1 0%, transparent 55%),

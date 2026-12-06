@@ -17,6 +17,12 @@ const formatNumber = (value) => Number(value || 0).toLocaleString();
             <div class="flex flex-wrap items-center gap-2"><span class="rounded px-2 py-1 text-xs font-bold" :class="book.status === 'finished' ? 'bg-emerald-100 text-emerald-700' : book.status === 'reading' ? 'bg-[#e5f3ed] text-[#167a55]' : 'bg-slate-100 text-slate-600'">{{ statusLabels[book.status] }}</span><span v-if="book.genre" class="rounded bg-[#f1f4f2] px-2 py-1 text-xs font-bold text-[#657069]">{{ book.genre }}</span></div>
             <p v-if="book.reading_order" :aria-label="`読み始めた順番 ${book.reading_order}冊目`" class="mt-4 text-sm font-medium tabular-nums text-[#748078]">{{ book.reading_order }}冊目</p><h1 class="mt-3 break-words text-3xl font-extrabold leading-tight tracking-tight text-[#202522] sm:text-4xl">{{ book.title }}</h1>
             <p v-if="book.author" class="mt-3 text-lg font-medium text-[#657069]">{{ book.author }}</p>
+            <p v-if="book.rating != null" class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-[#202522]">
+              <span aria-hidden="true" class="whitespace-nowrap tracking-wide">
+                <span class="text-amber-700">{{ "★".repeat(book.rating) }}</span><span class="text-slate-500">{{ "☆".repeat(10 - book.rating) }}</span>
+              </span>
+              <span><span class="sr-only">評価 </span>{{ book.rating }}/10</span>
+            </p>
             <div class="mt-7 flex flex-wrap items-center gap-2.5">
               <Link :href="route('admin.englishBooks.catalog.edit', book.id)" class="inline-flex rounded-md border border-[#cbd5cf] px-4 py-2.5 text-sm font-bold text-[#657069] transition hover:border-[#167a55] hover:text-[#167a55]">データベースを編集</Link>
               <a v-if="book.amazon_url" :href="book.amazon_url" target="_blank" rel="noopener noreferrer sponsored" class="inline-flex rounded-md border border-[#cbd5cf] px-4 py-2.5 text-sm font-bold text-[#657069] transition hover:border-[#167a55] hover:text-[#167a55]">Amazonで見る ↗</a>
@@ -25,12 +31,9 @@ const formatNumber = (value) => Number(value || 0).toLocaleString();
             </div>
           </div>
         </div>
-        <dl class="mt-9 grid grid-cols-2 border-y border-[#dfe4e0] sm:grid-cols-5">
-          <div v-if="book.difficulty" class="border-b border-r border-[#dfe4e0] py-4 pr-4 sm:border-b-0 sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">難易度</dt><dd class="mt-2 text-xl font-extrabold text-[#202522]">{{ Number(book.difficulty).toFixed(1) }}</dd></div>
-          <div v-if="book.interest_rating" class="border-b border-[#dfe4e0] py-4 pl-4 sm:border-b-0 sm:border-r sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">面白さ</dt><dd class="mt-2 text-xl tracking-wider text-[#167a55]">{{ '★'.repeat(book.interest_rating) }}</dd></div>
-          <div v-if="book.recommendation_rating" class="border-b border-r border-[#dfe4e0] py-4 pr-4 sm:border-b-0 sm:border-r sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">おすすめ度</dt><dd class="mt-2 text-xl tracking-wider text-[#167a55]">{{ '★'.repeat(book.recommendation_rating) }}</dd></div>
-          <div v-if="book.word_count" class="border-b border-[#dfe4e0] py-4 pl-4 sm:border-b-0 sm:border-r sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">語数</dt><dd class="mt-2 text-xl font-extrabold text-[#202522]">{{ formatNumber(book.word_count) }}</dd></div>
-          <div v-if="book.page_count" class="border-r border-[#dfe4e0] py-4 pr-4 sm:border-r-0 sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">ページ数</dt><dd class="mt-2 text-xl font-extrabold text-[#202522]">{{ book.page_count }}</dd></div>
+        <dl v-if="book.word_count || book.page_count" class="mt-9 grid grid-cols-2 divide-x divide-[#dfe4e0] border-y border-[#dfe4e0]">
+          <div v-if="book.word_count" class="px-4 py-4 sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">語数</dt><dd class="mt-2 text-xl font-extrabold text-[#202522]">{{ formatNumber(book.word_count) }}</dd></div>
+          <div v-if="book.page_count" class="px-4 py-4 sm:px-5"><dt class="text-xs font-bold tracking-wider text-[#748078]">ページ数</dt><dd class="mt-2 text-xl font-extrabold text-[#202522]">{{ book.page_count }}</dd></div>
         </dl>
         <div class="mt-8 grid gap-0 border-y border-[#dfe4e0] sm:grid-cols-2"><div class="py-5 sm:border-r sm:border-[#dfe4e0] sm:pr-7"><p class="text-xs font-bold tracking-wider text-[#748078]">読書時間</p><p class="mt-2 text-2xl font-extrabold text-[#202522]">{{ book.reading_duration }}</p></div><div v-if="book.started_on || book.finished_on" class="border-t border-[#dfe4e0] py-5 sm:border-t-0 sm:pl-7"><p class="text-xs font-bold tracking-wider text-[#748078]">読書期間</p><p class="mt-2 text-sm font-semibold text-[#3d4a42]"><span v-if="book.started_on">読み始め: {{ book.started_on }}</span><span v-if="book.started_on && book.finished_on" class="mx-2 text-[#aeb9b2]">—</span><span v-if="book.finished_on">読了: {{ book.finished_on }}</span></p><p v-if="book.reading_days" class="mt-2 text-sm font-bold text-[#167a55]">読書に使用した日数: {{ book.reading_days }}日</p></div></div>
         <section v-if="book.book_overview || book.memo" class="mt-8 space-y-6 border-t border-[#dfe4e0] pt-7"><div v-if="book.book_overview"><h2 class="text-sm font-bold text-[#202522]">どんな本？</h2><p class="mt-2 whitespace-pre-wrap text-sm leading-7 text-[#3d4a42]">{{ book.book_overview }}</p></div><div v-if="book.memo"><h2 class="text-sm font-bold text-[#202522]">感想</h2><p class="mt-2 whitespace-pre-wrap text-sm leading-7 text-[#3d4a42]">{{ book.memo }}</p></div></section>

@@ -128,7 +128,7 @@ const studyLogForm = useForm({
     category: "英語",
     subcategory: "E資格",
     english_book_id: selectedEnglishBookId.value,
-    set_count: 1,
+    set_count: 0,
 });
 const deleteStudyLogForm = useForm({});
 const deleteExerciseLogForm = useForm({});
@@ -227,7 +227,7 @@ const studyDateLabel = computed(() => {
 });
 
 const setStudySetCount = (count) => {
-    studyLogForm.set_count = Math.min(96, Math.max(1, Number(count) || 1));
+    studyLogForm.set_count = Math.min(96, Math.max(minStudySetCount.value, Number(count) || 0));
 };
 
 const adjustStudySetCount = (amount) => {
@@ -250,6 +250,7 @@ const selectedDayLogs = computed(() => {
 const currentStudyCategory = computed(() => {
     return activeTab.value === "learning" ? "学び" : "英語";
 });
+const minStudySetCount = computed(() => currentStudyCategory.value === "英語" ? 0 : 1);
 
 const currentStudySummary = computed(() => {
     if (currentStudyCategory.value === "学び") {
@@ -546,7 +547,7 @@ const recordCalendarCells = computed(() => {
 });
 
 const submitStudyLog = () => {
-    if (studyBusy.value || (studyLogForm.category === "英語" && !selectedEnglishBookId.value)) {
+    if (studyBusy.value || !(studyLogForm.set_count >= 1) || (studyLogForm.category === "英語" && !selectedEnglishBookId.value)) {
         return;
     }
 
@@ -565,7 +566,7 @@ watch(
         studyLogForm.studied_on = selectedCalendarDay.value;
         studyLogForm.category = currentStudyCategory.value;
         studyLogForm.english_book_id = studyLogForm.category === "英語" ? selectedEnglishBookId.value : "";
-        setStudySetCount(selectedStudySetCount.value || 1);
+        setStudySetCount(selectedStudySetCount.value);
         studyLogForm.clearErrors();
         studySaved.value = false;
     },
@@ -676,21 +677,21 @@ const deleteStudyLog = () => {
 
 <template>
     <PersonalToolsLayout title="個人管理">
-        <div class="mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-6" :data-category="activeTab">
-            <nav class="glass-panel glass-nav mb-5 grid grid-cols-3 gap-1 rounded-full p-1 sm:w-fit" aria-label="個人管理のカテゴリー">
+        <div class="mobile-tab-content mx-auto max-w-4xl px-4 py-4 sm:px-6 sm:py-6" :data-category="activeTab">
+            <nav class="glass-panel glass-nav mobile-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 sm:mx-auto sm:mb-3 sm:w-fit" aria-label="個人管理のカテゴリー">
                 <button v-for="tab in tabs" :key="tab.key" type="button" class="min-h-[2.75rem] rounded-full px-3 py-2 text-center text-sm font-semibold transition sm:px-6" :class="activeTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'" :aria-pressed="activeTab === tab.key" @click="selectMainTab(tab.key)">
                     {{ tab.label }}
                 </button>
             </nav>
 
-            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="study-glass mobile-tab-content space-y-4">
-                <nav class="glass-panel glass-nav mobile-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
+            <div v-if="activeTab === 'english' || activeTab === 'learning'" class="study-glass space-y-4">
+                <nav class="glass-panel glass-nav section-tab-bar grid gap-1 rounded-full p-1 text-sm font-semibold sm:mx-auto sm:w-fit" :class="activeTab === 'english' ? 'grid-cols-4' : 'grid-cols-3'" :aria-label="activeTab === 'english' ? '英語のメニュー' : '資格のメニュー'">
                     <button
                         v-for="tab in studyTabs"
                         :key="tab.key"
                         v-show="activeTab === 'english' || tab.key !== 'books'"
                         type="button"
-                        class="rounded-full px-3 py-2 transition sm:px-5"
+                        class="min-h-[2.75rem] rounded-full px-1 py-2 transition sm:min-h-[2.25rem] sm:px-5 sm:py-1"
                         :class="activeStudyTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'"
                         :aria-pressed="activeStudyTab === tab.key"
                         @click="activeStudyTab = tab.key"
@@ -849,13 +850,13 @@ const deleteStudyLog = () => {
 
                             <template v-if="activeTab === 'learning' || selectedEnglishBookId">
                                 <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-xl bg-slate-100/75 p-1">
-                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 1" @click="adjustStudySetCount(-1)">−</button>
-                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="1" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
+                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= minStudySetCount" @click="adjustStudySetCount(-1)">−</button>
+                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" :min="minStudySetCount" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
                                     <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
                                 </div>
                                 <div class="mt-3 flex items-center gap-2">
                                     <button type="button" class="glass-control px-3 text-xs" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(2)">+2セット</button>
-                                    <button type="submit" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
+                                    <button type="submit" :disabled="!(studyLogForm.set_count >= 1)" class="glass-save min-h-[2.75rem] flex-1 rounded-full px-3 py-2 text-sm font-bold text-white">
                                         {{ studyLogForm.processing ? "保存中" : editableStudyLogs.length ? "更新" : "保存" }}
                                     </button>
                                 </div>
@@ -923,13 +924,13 @@ const deleteStudyLog = () => {
                 </section>
             </div>
 
-            <div v-if="activeTab === 'exercise'" class="mobile-tab-content space-y-4">
-                <nav class="glass-panel glass-nav mobile-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 text-sm font-semibold sm:w-fit" aria-label="運動のメニュー">
+            <div v-if="activeTab === 'exercise'" class="space-y-4">
+                <nav class="glass-panel glass-nav section-tab-bar grid grid-cols-3 gap-1 rounded-full p-1 text-sm font-semibold sm:mx-auto sm:w-fit" aria-label="運動のメニュー">
                     <button
                         v-for="tab in exerciseTabs"
                         :key="tab.key"
                         type="button"
-                        class="rounded-full px-5 py-2 transition"
+                        class="min-h-[2.75rem] rounded-full px-1 py-2 transition sm:min-h-[2.25rem] sm:px-5 sm:py-1"
                         :class="activeExerciseTab === tab.key ? 'glass-selected' : 'text-slate-700 hover:bg-white/60'"
                         :aria-pressed="activeExerciseTab === tab.key"
                         @click="activeExerciseTab = tab.key"
@@ -1161,9 +1162,17 @@ const deleteStudyLog = () => {
     box-shadow: inset 0 1px 0 #ffffff50, 0 2px 6px #2639581f;
 }
 
+@media (min-width: 640px) {
+    .section-tab-bar {
+        border-color: #e6e9f0;
+        background: rgba(255, 255, 255, 0.5);
+        box-shadow: none;
+    }
+}
+
 @media (max-width: 639px) {
     .mobile-tab-content {
-        margin-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
     }
 
     .mobile-tab-bar {
@@ -1171,7 +1180,7 @@ const deleteStudyLog = () => {
         --tab-bar-right: max(0.75rem, env(safe-area-inset-right, 0px));
         position: fixed;
         z-index: 40;
-        bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
         left: var(--tab-bar-left);
         display: flex;
         box-sizing: border-box;

@@ -15,6 +15,25 @@ Route::get('/', [TestController::class, 'index'])->name('tests.index');
 Route::get('tests', function () {
     return response()->view('errors.410', [], 410);
 });
+if (config('app.gaika_enabled')) {
+    Route::inertia('gaika', 'Gaika/Index')->name('gaika.index');
+    Route::inertia('gaika/2026-h1-a', 'Gaika/Tests/Gaika2026h1a')->name('gaika2026h1a');
+    Route::inertia('gaika/2026-h1-b', 'Gaika/Tests/Gaika2026h1b')->name('gaika2026h1b');
+    Route::inertia('gaika/2025-h2-a', 'Gaika/Tests/Gaika2025h2a')->name('gaika2025h2a');
+    Route::inertia('gaika/2025-h2-b', 'Gaika/Tests/Gaika2025h2b')->name('gaika2025h2b');
+    Route::inertia('gaika/2025-h2-c', 'Gaika/Tests/Gaika2025h2c')->name('gaika2025h2c');
+    Route::inertia('gaika/2025-h2-d', 'Gaika/Tests/Gaika2025h2d')->name('gaika2025h2d');
+    Route::prefix('gaika')->name('gaika.')->group(function () {
+        Route::inertia('pricing', 'Info/Pricing', ['scope' => 'gaika'])->name('pricing');
+        Route::get('policy', [TestController::class, 'policy'])->name('policy');
+        Route::get('terms', [TestController::class, 'terms'])->name('terms');
+        Route::get('tokusho', [TestController::class, 'tokusho'])->name('tokusho');
+        Route::get('faq', [TestController::class, 'faq'])->name('faq');
+    });
+    Route::get('gaika/contact', [ContactController::class, 'index'])->name('gaika.contact.index');
+    Route::post('gaika/contact', [ContactController::class, 'store'])
+        ->middleware('throttle:10,1')->name('gaika.contact.store');
+}
 Route::get('hengaku', [TestController::class, 'hengakuIndex'])->name('hengaku.index');
 Route::get('hengaku/2024-h1-a', [TestController::class, 'hengaku2024h1a'])->name('hengaku2024h1a');
 Route::get('hengaku/2024-h1-b', [TestController::class, 'hengaku2024h1b'])->name('hengaku2024h1b');

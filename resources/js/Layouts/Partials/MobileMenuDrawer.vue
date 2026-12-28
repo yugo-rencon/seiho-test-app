@@ -1,5 +1,6 @@
 <script setup>
 import { Link, usePage } from "@inertiajs/vue3";
+import { gaikaTestRoute } from "@/constants/gaika";
 import { hengakuTestRoute } from "@/constants/hengaku";
 import { computed, ref, watch } from "vue";
 
@@ -10,6 +11,7 @@ const props = defineProps({
     isSenmon: { type: Boolean, default: false },
     isOuyou: { type: Boolean, default: false },
     isIppan: { type: Boolean, default: false },
+    isGaika: { type: Boolean, default: false },
     isHengaku: { type: Boolean, default: false },
     isAuthenticated: { type: Boolean, default: false },
     hasPremium: { type: Boolean, default: false },
@@ -60,6 +62,10 @@ const resolveFormHref = (subjectKey, yearLabel, form) => {
     const year = Number(String(yearLabel).replace("年度", ""));
     const f = String(form).toLowerCase();
 
+    if (subjectKey.startsWith("gaika-")) {
+        return route(gaikaTestRoute(year, subjectKey.slice("gaika-".length), f));
+    }
+
     if (subjectKey.startsWith("hengaku-")) {
         const name = hengakuTestRoute(year, subjectKey.replace("hengaku-", ""), f);
         return name ? route(name) : null;
@@ -101,7 +107,9 @@ const isCurrentFormHref = (href) => {
 };
 
 const currentSubjectKey = computed(() => {
-    const path = String(page.url ?? "").split("?")[0];
+    const path = currentPath.value;
+    const gaikaPeriod = path.match(/(?:^|\/)gaika\/\d{4}-(h[12])-[a-d]\/?$/)?.[1];
+    if (gaikaPeriod) return `gaika-${gaikaPeriod}`;
 
     if (props.isIppan) {
         const matched = path.match(/^\/ippan\/\d{4}-(1-6|7-12)-[a-e]$/i);
@@ -351,7 +359,7 @@ const visibleSubjects = computed(() => {
                                                                 ? 'bg-amber-500 text-white'
                                                               : isIppan
                                                                 ? 'bg-fuchsia-600 text-white'
-                                                                : 'bg-violet-600 text-white')
+                                                                : isGaika ? 'bg-sky-700 text-white' : 'bg-violet-600 text-white')
                                                         : (isDaigaku
                                                             ? 'bg-blue-50 text-blue-700 hover:bg-blue-100'
                                                             : isSenmon
@@ -360,7 +368,7 @@ const visibleSubjects = computed(() => {
                                                                 ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
                                                               : isIppan
                                                                 ? 'bg-fuchsia-50 text-fuchsia-700 hover:bg-fuchsia-100'
-                                                                : 'bg-violet-50 text-violet-700 hover:bg-violet-100')]
+                                                                : isGaika ? 'bg-sky-50 text-sky-700 hover:bg-sky-100' : 'bg-violet-50 text-violet-700 hover:bg-violet-100')]
                                                 "
                                                 @click="closeMenu"
                                             >

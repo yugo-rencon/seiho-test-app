@@ -10,6 +10,7 @@ const props = defineProps({
     mobileBrandName: { type: String, default: "" },
     homeRouteName: { type: String, default: "tests.index" },
     logoSrc: { type: String, default: "/images/rencon-favicon.svg" },
+    isGaika: { type: Boolean, default: false },
     isHengaku: { type: Boolean, default: false },
     isDaigaku: { type: Boolean, default: false },
     isSenmon: { type: Boolean, default: false },
@@ -70,7 +71,9 @@ const isActive = (name) => route().current(name);
                                     ? 'bg-gradient-to-r from-pink-500 to-fuchsia-500'
                                   : isHengaku
                                       ? 'bg-gradient-to-r from-teal-600 to-cyan-600'
-                                      : 'bg-gradient-to-r from-indigo-600 to-purple-600'
+                                      : isGaika
+                                        ? 'bg-gradient-to-r from-sky-700 to-cyan-700'
+                                        : 'bg-gradient-to-r from-indigo-600 to-purple-600'
                         "
                     >
                         <span class="sm:hidden">{{ mobileBrandName || brandName }}</span>
@@ -98,7 +101,7 @@ const isActive = (name) => route().current(name);
                             :class="
                                 isActive('mypage.studyRecords*')
                                     ? 'pointer-events-none text-purple-700'
-                                    : 'text-gray-700 hover:text-purple-700'
+                                    : isGaika ? 'text-gray-700 hover:text-sky-700' : 'text-gray-700 hover:text-purple-700'
                             "
                             :aria-current="isActive('mypage.studyRecords*') ? 'page' : null"
                         >
@@ -127,7 +130,7 @@ const isActive = (name) => route().current(name);
                                               ? 'text-gray-700 hover:text-amber-700'
                                             : isIppan
                                               ? 'text-gray-700 hover:text-fuchsia-700'
-                                            : 'text-gray-700 hover:text-purple-700'
+                                            : isGaika ? 'text-gray-700 hover:text-sky-700' : 'text-gray-700 hover:text-purple-700'
                             "
                             :aria-current="isActive(mypageRouteName) ? 'page' : null"
                         >

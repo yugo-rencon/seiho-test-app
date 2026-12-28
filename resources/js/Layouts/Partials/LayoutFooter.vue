@@ -1,12 +1,14 @@
 <script setup>
 import { Link, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
+import { publicExamSites } from "@/constants/examSites";
 
 const props = defineProps({
     brandName: { type: String, default: "生保講座過去問解説" },
     mobileBrandName: { type: String, default: "" },
     homeRouteName: { type: String, default: "tests.index" },
     logoSrc: { type: String, default: "/images/rencon-favicon.svg" },
+    isGaika: { type: Boolean, default: false },
     isHengaku: { type: Boolean, default: false },
     isDaigaku: { type: Boolean, default: false },
     isSenmon: { type: Boolean, default: false },
@@ -15,8 +17,11 @@ const props = defineProps({
     hidePricingUi: { type: Boolean, default: false },
 });
 
+const relatedSites = computed(() => publicExamSites().filter((site) => site.route !== props.homeRouteName));
+
 const page = usePage();
 const currentScope = computed(() => {
+    if (props.isGaika) return "gaika";
     if (props.isHengaku) return "hengaku";
     if (props.isDaigaku) return "daigaku";
     if (props.isIppan) return "ippan";
@@ -24,7 +29,9 @@ const currentScope = computed(() => {
     if (props.isOuyou) return "ouyou";
     return "seiho";
 });
+const scopedRouteName = (name) => currentScope.value === "seiho" ? name : `${currentScope.value}.${name}`;
 const pricingHref = computed(() => {
+    if (props.isGaika) return route("gaika.pricing");
     if (props.isDaigaku) {
         return route("daigaku.pricing", { return_to: String(page.url ?? "/daigaku") });
     }
@@ -35,6 +42,7 @@ const pricingHref = computed(() => {
     });
 });
 const tokushoRouteName = computed(() => {
+    if (props.isGaika) return "gaika.tokusho";
     if (props.isHengaku) return "hengaku.tokusho";
     if (props.isDaigaku) return "daigaku.tokusho";
     if (props.isIppan) return "ippan.tokusho";
@@ -82,44 +90,13 @@ const tokushoRouteName = computed(() => {
                     <div class="text-center sm:text-left">
                         <div class="text-xs font-semibold text-gray-500">関連サイト</div>
                         <ul class="mt-3 inline-flex flex-col items-center space-y-2 text-sm sm:items-start">
-                            <li>
+                            <li v-for="site in relatedSites" :key="site.key">
                                 <Link
-                                    :href="route('tests.index')"
-                                    class="text-gray-500 transition-colors duration-200 hover:text-indigo-600"
+                                    :href="route(site.route)"
+                                    class="text-gray-500 transition-colors duration-200"
+                                    :class="site.color"
                                 >
-                                    生保講座過去問解説
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="route('daigaku.index')"
-                                    class="whitespace-nowrap text-gray-500 transition-colors duration-200 hover:text-blue-600"
-                                >
-                                    生命保険大学課程 過去問解説
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="route('ouyou.index')"
-                                    class="text-gray-500 transition-colors duration-200 hover:text-amber-600"
-                                >
-                                    生命保険応用課程 過去問解説
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="route('senmon.index')"
-                                    class="text-gray-500 transition-colors duration-200 hover:text-emerald-600"
-                                >
-                                    生命保険専門課程 過去問解説
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    :href="route('ippan.index')"
-                                    class="text-gray-500 transition-colors duration-200 hover:text-fuchsia-600"
-                                >
-                                    生命保険一般課程 過去問解説
+                                    {{ site.key === "seiho" ? "生保講座過去問解説" : `${site.label} 過去問解説` }}
                                 </Link>
                             </li>
                         </ul>
@@ -130,21 +107,7 @@ const tokushoRouteName = computed(() => {
                         <ul class="mt-3 inline-flex flex-col items-center space-y-2 text-sm sm:items-start">
                             <li>
                                 <Link
-                                    :href="
-                                        route(
-                                            isHengaku
-                                                ? 'hengaku.contact.index'
-                                                : isDaigaku
-                                                  ? 'daigaku.contact.index'
-                                                : isSenmon
-                                                  ? 'senmon.contact.index'
-                                                  : isOuyou
-                                                    ? 'ouyou.contact.index'
-                                                    : isIppan
-                                                      ? 'ippan.contact.index'
-                                                      : 'contact.index',
-                                        )
-                                    "
+                                    :href="route(scopedRouteName('contact.index'))"
                                     class="text-gray-600 transition-colors duration-200 hover:text-blue-600"
                                 >
                                     お問い合わせ
@@ -152,7 +115,7 @@ const tokushoRouteName = computed(() => {
                             </li>
                             <li>
                                 <Link
-                                    :href="route(isHengaku ? 'hengaku.faq' : 'faq')"
+                                    :href="route(isGaika ? 'gaika.faq' : isHengaku ? 'hengaku.faq' : 'faq')"
                                     class="text-gray-600 transition-colors duration-200 hover:text-blue-600"
                                 >
                                     よくある質問
@@ -175,21 +138,7 @@ const tokushoRouteName = computed(() => {
                         <ul class="mt-3 inline-flex flex-col items-center space-y-2 text-sm sm:items-start">
                             <li>
                                 <Link
-                                    :href="
-                                        route(
-                                            isHengaku
-                                                ? 'hengaku.policy'
-                                                : isDaigaku
-                                                  ? 'daigaku.policy'
-                                                : isSenmon
-                                                  ? 'senmon.policy'
-                                                  : isOuyou
-                                                    ? 'ouyou.policy'
-                                                    : isIppan
-                                                      ? 'ippan.policy'
-                                                      : 'policy',
-                                        )
-                                    "
+                                    :href="route(scopedRouteName('policy'))"
                                     class="whitespace-nowrap text-gray-600 transition-colors duration-200 hover:text-blue-600"
                                 >
                                     プライバシーポリシー
@@ -197,21 +146,7 @@ const tokushoRouteName = computed(() => {
                             </li>
                             <li>
                                 <Link
-                                    :href="
-                                        route(
-                                            isHengaku
-                                                ? 'hengaku.terms'
-                                                : isDaigaku
-                                                  ? 'daigaku.terms'
-                                                : isSenmon
-                                                  ? 'senmon.terms'
-                                                  : isOuyou
-                                                    ? 'ouyou.terms'
-                                                    : isIppan
-                                                      ? 'ippan.terms'
-                                                      : 'terms',
-                                        )
-                                    "
+                                    :href="route(scopedRouteName('terms'))"
                                     class="text-gray-600 transition-colors duration-200 hover:text-blue-600"
                                 >
                                     利用規約
@@ -253,7 +188,9 @@ const tokushoRouteName = computed(() => {
                                         ? 'bg-gradient-to-r from-pink-500 to-fuchsia-500'
                                       : isHengaku
                                       ? 'bg-gradient-to-r from-teal-600 to-cyan-600'
-                                      : 'bg-gradient-to-r from-indigo-600 to-purple-600'
+                                      : isGaika
+                                        ? 'bg-gradient-to-r from-sky-700 to-cyan-700'
+                                        : 'bg-gradient-to-r from-indigo-600 to-purple-600'
                             "
                         >
                             <span class="md:hidden">{{ mobileBrandName || brandName }}</span>
@@ -275,44 +212,13 @@ const tokushoRouteName = computed(() => {
                     <ul
                         class="mt-3 inline-flex flex-col items-center space-y-2 text-sm md:items-start"
                     >
-                        <li>
+                        <li v-for="site in relatedSites" :key="site.key">
                             <Link
-                                :href="route('tests.index')"
-                                class="text-gray-500 transition-colors duration-200 hover:text-indigo-600"
+                                :href="route(site.route)"
+                                class="text-gray-500 transition-colors duration-200"
+                                :class="site.color"
                             >
-                                生保講座過去問解説
-                            </Link>
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('daigaku.index')"
-                                class="text-gray-500 transition-colors duration-200 hover:text-blue-600"
-                            >
-                                生命保険大学課程 過去問解説
-                            </Link>
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('ouyou.index')"
-                                class="text-gray-500 transition-colors duration-200 hover:text-amber-600"
-                            >
-                                生命保険応用課程 過去問解説
-                            </Link>
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('senmon.index')"
-                                class="text-gray-500 transition-colors duration-200 hover:text-emerald-600"
-                            >
-                                生命保険専門課程 過去問解説
-                            </Link>
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('ippan.index')"
-                                class="text-gray-500 transition-colors duration-200 hover:text-fuchsia-600"
-                            >
-                                生命保険一般課程 過去問解説
+                                {{ site.key === "seiho" ? "生保講座過去問解説" : `${site.label} 過去問解説` }}
                             </Link>
                         </li>
                     </ul>
@@ -327,21 +233,7 @@ const tokushoRouteName = computed(() => {
                     >
                         <li>
                             <Link
-                                :href="
-                                    route(
-                                        isHengaku
-                                            ? 'hengaku.contact.index'
-                                            : isDaigaku
-                                              ? 'daigaku.contact.index'
-                                            : isSenmon
-                                              ? 'senmon.contact.index'
-                                              : isOuyou
-                                                ? 'ouyou.contact.index'
-                                                : isIppan
-                                                  ? 'ippan.contact.index'
-                                                  : 'contact.index',
-                                    )
-                                "
+                                :href="route(scopedRouteName('contact.index'))"
                                 class="text-gray-600 transition-colors duration-200"
                                 :class="
                                     isSenmon
@@ -350,7 +242,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                          : 'hover:text-indigo-600'
+                                          : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 お問い合わせ
@@ -358,7 +250,7 @@ const tokushoRouteName = computed(() => {
                         </li>
                         <li>
                             <Link
-                                :href="route(isHengaku ? 'hengaku.faq' : 'faq')"
+                                :href="route(isGaika ? 'gaika.faq' : isHengaku ? 'hengaku.faq' : 'faq')"
                                 class="text-gray-600 transition-colors duration-200"
                                 :class="
                                     isSenmon
@@ -367,7 +259,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                            : 'hover:text-indigo-600'
+                                            : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 よくある質問
@@ -385,7 +277,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                          : 'hover:text-indigo-600'
+                                          : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 料金
@@ -403,21 +295,7 @@ const tokushoRouteName = computed(() => {
                     >
                         <li>
                             <Link
-                                :href="
-                                    route(
-                                        isHengaku
-                                            ? 'hengaku.policy'
-                                            : isDaigaku
-                                              ? 'daigaku.policy'
-                                            : isSenmon
-                                              ? 'senmon.policy'
-                                              : isOuyou
-                                                ? 'ouyou.policy'
-                                                : isIppan
-                                                  ? 'ippan.policy'
-                                                  : 'policy',
-                                    )
-                                "
+                                :href="route(scopedRouteName('policy'))"
                                 class="text-gray-600 transition-colors duration-200"
                                 :class="
                                     isSenmon
@@ -426,7 +304,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                          : 'hover:text-indigo-600'
+                                          : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 プライバシーポリシー
@@ -434,21 +312,7 @@ const tokushoRouteName = computed(() => {
                         </li>
                         <li>
                             <Link
-                                :href="
-                                    route(
-                                        isHengaku
-                                            ? 'hengaku.terms'
-                                            : isDaigaku
-                                              ? 'daigaku.terms'
-                                            : isSenmon
-                                              ? 'senmon.terms'
-                                              : isOuyou
-                                                ? 'ouyou.terms'
-                                                : isIppan
-                                                  ? 'ippan.terms'
-                                                  : 'terms',
-                                    )
-                                "
+                                :href="route(scopedRouteName('terms'))"
                                 class="text-gray-600 transition-colors duration-200"
                                 :class="
                                     isSenmon
@@ -457,7 +321,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                          : 'hover:text-indigo-600'
+                                          : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 利用規約
@@ -474,7 +338,7 @@ const tokushoRouteName = computed(() => {
                                           ? 'hover:text-amber-600'
                                           : isIppan
                                             ? 'hover:text-fuchsia-600'
-                                          : 'hover:text-indigo-600'
+                                          : isGaika ? 'hover:text-sky-700' : 'hover:text-indigo-600'
                                 "
                             >
                                 特商法に基づく表記
@@ -498,7 +362,9 @@ const tokushoRouteName = computed(() => {
                                     ? 'from-gray-50 to-amber-50'
                                   : isIppan
                                     ? 'from-gray-50 to-pink-50'
-                                  : 'from-gray-50 to-purple-50'
+                                  : isGaika
+                                    ? 'from-sky-50 to-cyan-50'
+                                    : 'from-gray-50 to-purple-50'
                         "
                     >
                         <div class="flex items-start gap-3">
@@ -513,7 +379,7 @@ const tokushoRouteName = computed(() => {
                                             ? 'text-amber-500'
                                           : isIppan
                                             ? 'text-fuchsia-500'
-                                          : 'text-indigo-500'
+                                          : isGaika ? 'text-sky-700' : 'text-indigo-500'
                                 "
                                 fill="none"
                                 stroke="currentColor"

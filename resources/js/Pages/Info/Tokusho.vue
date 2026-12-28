@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from "vue";
+import { GAIKA_PREMIUM_PRICE } from "@/constants/gaika";
 import { usePage } from "@inertiajs/vue3";
 import SeihoTestLayout from "@/Layouts/SeihoTestLayout.vue";
 
@@ -11,6 +12,7 @@ const scope = computed(() => {
     if (url.startsWith("/ippan")) return "ippan";
     if (url.startsWith("/senmon")) return "senmon";
     if (url.startsWith("/ouyou")) return "ouyou";
+    if (/(?:^|\/)gaika(?:[/?]|$)/.test(url)) return "gaika";
     if (url.startsWith("/hengaku")) return "hengaku";
     return "seiho";
 });
@@ -20,6 +22,7 @@ const legalTextClass = computed(() => {
     if (scope.value === "ippan") return "text-fuchsia-700";
     if (scope.value === "senmon") return "text-emerald-700";
     if (scope.value === "ouyou") return "text-amber-700";
+    if (scope.value === "gaika") return "text-sky-700";
     if (scope.value === "hengaku") return "text-teal-700";
     return "text-purple-700";
 });
@@ -29,6 +32,7 @@ const contactHref = computed(() => {
     if (scope.value === "ippan") return route("ippan.contact.index");
     if (scope.value === "senmon") return route("senmon.contact.index");
     if (scope.value === "ouyou") return route("ouyou.contact.index");
+    if (scope.value === "gaika") return route("gaika.contact.index");
     if (scope.value === "hengaku") return route("hengaku.contact.index");
     return route("contact.index");
 });
@@ -56,7 +60,7 @@ const contactHref = computed(() => {
                     <div class="grid gap-2 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 sm:p-4">
                         <dt class="font-medium text-gray-800">サービス名</dt>
                         <dd class="text-gray-700">
-                            生保講座過去問解説 / 生命保険大学課程 過去問解説 / 生命保険一般課程 過去問解説 / 生命保険専門課程 過去問解説 / 生命保険応用課程 過去問解説 / 変額保険販売資格 過去問解説
+                            生保講座過去問解説 / 生命保険大学課程 過去問解説 / 生命保険一般課程 過去問解説 / 生命保険専門課程 過去問解説 / 生命保険応用課程 過去問解説 / 変額保険販売資格 過去問解説<template v-if="route().has('gaika.index')"> / 外貨建保険販売資格 過去問解説</template>
                         </dd>
                     </div>
                     <div class="grid gap-2 p-4 sm:grid-cols-[220px_1fr] sm:gap-4 sm:p-4">
@@ -69,6 +73,9 @@ const contactHref = computed(() => {
                             生命保険専門課程：公開中の全年度・全フォームの解説<br />
                             生命保険応用課程：公開中の全年度・全フォームの解説<br />
                             変額保険販売資格：公開中の全年度・全フォームの解説<br />
+                            <template v-if="route().has('gaika.index')">
+                                外貨建保険販売資格：公開中の全フォームの解説<br />
+                            </template>
                             一般・専門・応用セット：一般課程・専門課程・応用課程の対象コンテンツ一式
                         </dd>
                     </div>
@@ -103,6 +110,9 @@ const contactHref = computed(() => {
                             生命保険専門課程 プレミアムプラン：1,280円（税込）<br />
                             生命保険応用課程 プレミアムプラン：1,280円（税込）<br />
                             変額保険販売資格 プレミアムプラン：1,280円（税込）<br />
+                            <template v-if="route().has('gaika.index')">
+                                外貨建保険販売資格 プレミアムプラン：{{ GAIKA_PREMIUM_PRICE.toLocaleString("ja-JP") }}円（税込）<br />
+                            </template>
                             一般・専門・応用セット：1,980円（税込）
                         </dd>
                     </div>

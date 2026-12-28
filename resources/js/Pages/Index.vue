@@ -35,8 +35,8 @@ const pricingHref = computed(() => route("pricing", { scope: "seiho", return_to:
                         <p class="text-[13px] font-bold tracking-wide sm:text-sm">生命保険講座の過去問解説サイト</p>
                         <div class="mt-1.5 flex flex-nowrap items-center justify-center gap-2 sm:mt-1 sm:gap-3">
                             <span class="min-w-0 whitespace-nowrap text-center text-[9px] font-semibold text-purple-700/90 sm:text-xs">
-                                <span class="sm:hidden">累計2,000名突破！</span>
-                                <span class="hidden sm:inline">シリーズ累計ユーザー数 2,000名突破！</span>
+                                <span class="sm:hidden">累計2,500名突破！</span>
+                                <span class="hidden sm:inline">シリーズ累計ユーザー数 2,500名突破！</span>
                             </span>
                             <Link
                                 :href="pricingHref"

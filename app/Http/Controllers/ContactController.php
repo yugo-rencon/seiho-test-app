@@ -75,6 +75,7 @@ class ContactController extends Controller
             'senmon' => 'senmon.contact.index',
             'ouyou' => 'ouyou.contact.index',
             'ippan' => 'ippan.contact.index',
+            'gaika' => 'gaika.contact.index',
             default => 'contact.index',
         };
 
@@ -85,6 +86,9 @@ class ContactController extends Controller
 
     private function resolveScope(Request $request): string
     {
+        if ($request->routeIs('gaika.*')) {
+            return 'gaika';
+        }
         if ($request->routeIs('daigaku.*')) {
             return 'daigaku';
         }

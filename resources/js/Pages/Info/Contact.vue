@@ -1,5 +1,5 @@
 <script setup>
-import { Head, useForm, usePage } from "@inertiajs/vue3";
+import { Head, Link, useForm, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
 import SeihoTestLayout from "@/Layouts/SeihoTestLayout.vue";
 
@@ -7,6 +7,7 @@ const page = usePage();
 const defaultEmail = page.props?.auth?.user?.email ?? "";
 const currentPath = computed(() => String(page.url ?? ""));
 const scope = computed(() => {
+    if (page.props.scope === "gaika") return "gaika";
     if (currentPath.value.startsWith("/daigaku")) return "daigaku";
     if (currentPath.value.startsWith("/senmon")) return "senmon";
     if (currentPath.value.startsWith("/ouyou")) return "ouyou";
@@ -15,6 +16,7 @@ const scope = computed(() => {
     return "seiho";
 });
 const contactStoreRouteName = computed(() => {
+    if (scope.value === "gaika") return "gaika.contact.store";
     if (scope.value === "daigaku") return "daigaku.contact.store";
     if (scope.value === "senmon") return "senmon.contact.store";
     if (scope.value === "ouyou") return "ouyou.contact.store";
@@ -23,6 +25,7 @@ const contactStoreRouteName = computed(() => {
     return "contact.store";
 });
 const focusClass = computed(() => {
+    if (scope.value === "gaika") return "focus:border-sky-500 focus:ring-sky-500";
     if (scope.value === "daigaku") return "focus:border-blue-400 focus:ring-blue-400";
     if (scope.value === "senmon") return "focus:border-emerald-400 focus:ring-emerald-400";
     if (scope.value === "ouyou") return "focus:border-amber-400 focus:ring-amber-400";
@@ -31,6 +34,7 @@ const focusClass = computed(() => {
     return "focus:border-purple-400 focus:ring-purple-400";
 });
 const checkboxClass = computed(() => {
+    if (scope.value === "gaika") return "text-sky-700 focus:ring-sky-500";
     if (scope.value === "daigaku") return "text-blue-600 focus:ring-blue-400";
     if (scope.value === "senmon") return "text-emerald-600 focus:ring-emerald-400";
     if (scope.value === "ouyou") return "text-amber-600 focus:ring-amber-400";
@@ -39,6 +43,7 @@ const checkboxClass = computed(() => {
     return "text-purple-600 focus:ring-purple-400";
 });
 const submitClass = computed(() => {
+    if (scope.value === "gaika") return "from-sky-700 to-cyan-700";
     if (scope.value === "daigaku") return "from-blue-500 to-cyan-500";
     if (scope.value === "senmon") return "from-emerald-500 to-lime-500";
     if (scope.value === "ouyou") return "from-amber-500 to-orange-500";
@@ -148,7 +153,8 @@ const submit = () => {
                     <label class="flex items-start gap-2 text-sm text-gray-700">
                         <input v-model="form.privacy_agreed" type="checkbox" class="mt-0.5 rounded border-gray-300" :class="checkboxClass" />
                         <span>
-                            プライバシーポリシーに同意のうえ送信します
+                            <Link v-if="scope === 'gaika'" :href="route('gaika.policy')" class="text-sky-700 underline">プライバシーポリシー</Link>
+                            <template v-else>プライバシーポリシー</template>に同意のうえ送信します
                             <span class="text-red-500">*</span>
                         </span>
                     </label>

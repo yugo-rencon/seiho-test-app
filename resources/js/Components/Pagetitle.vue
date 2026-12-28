@@ -11,6 +11,7 @@ const page = usePage();
 const isDaigaku = computed(() => /(?:^|\/)daigaku(?:\/|$)/.test(String(page.url ?? "")));
 const isSenmon = computed(() => /(?:^|\/)senmon(?:\/|$)/.test(String(page.url ?? "")));
 const isOuyou = computed(() => /(?:^|\/)ouyou(?:\/|$)/.test(String(page.url ?? "")));
+const isGaika = computed(() => /(?:^|\/)gaika(?:[/?]|$)/.test(String(page.url ?? "")));
 const isHengaku = computed(() => /(?:^|\/)hengaku(?:\/|$)/.test(String(page.url ?? "")));
 const isIppan = computed(() => /(?:^|\/)ippan(?:\/|$)/.test(String(page.url ?? "")));
 
@@ -52,7 +53,9 @@ const daigakuExamPeriod = computed(() => {
                 ? 'bg-gradient-to-b from-pink-500 to-fuchsia-500'
                 : isHengaku
                   ? 'bg-gradient-to-b from-teal-500 to-cyan-500'
-                  : 'bg-gradient-to-b from-blue-500 to-purple-500'
+                  : isGaika
+                    ? 'bg-gradient-to-b from-sky-600 to-cyan-600'
+                    : 'bg-gradient-to-b from-blue-500 to-purple-500'
           "
         ></div>
         <h1 class="text-xl font-extrabold text-gray-800 leading-tight">

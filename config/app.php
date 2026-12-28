@@ -17,6 +17,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'gaika_enabled' => env('GAIKA_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

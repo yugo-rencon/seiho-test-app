@@ -305,3 +305,17 @@ body {
 .is-hengaku .answer-arrow {
     @apply text-teal-700;
 }
+
+/* 外貨建保険の解説テーマ */
+.is-gaika .answer-highlight {
+    @apply text-sky-900;
+    background: linear-gradient(transparent 55%, theme('colors.sky.100') 55%);
+}
+
+.is-gaika .answer-quote {
+    @apply border-sky-300 bg-sky-50/60;
+}
+
+.is-gaika .answer-arrow {
+    @apply text-sky-700;
+}

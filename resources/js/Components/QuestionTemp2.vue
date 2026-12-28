@@ -15,7 +15,7 @@
             class="scroll-mt-24"
             :class="[
                 usesCompactStudyLayout ? 'rounded-lg bg-white px-4 py-4 shadow-sm sm:px-0 sm:py-2 sm:shadow-none' : 'rounded-lg border border-gray-200 bg-white px-4 py-5 sm:px-6',
-                { 'is-daigaku': isDaigaku, 'is-senmon': isSenmon, 'is-ouyou': isOuyou, 'is-ippan': isIppan, 'is-hengaku': isHengaku, 'is-seiho': isSeiho },
+                { 'is-daigaku': isDaigaku, 'is-senmon': isSenmon, 'is-ouyou': isOuyou, 'is-ippan': isIppan, 'is-hengaku': isHengaku, 'is-gaika': isGaika, 'is-seiho': isSeiho },
             ]"
         >
             <p v-if="usesCompactStudyLayout" class="mb-3 text-xs font-semibold text-gray-500 sm:hidden">{{ props.subject }}</p>
@@ -81,7 +81,7 @@
             <div
                 :id="`q${item.questionNo}`"
                 class="bg-white px-6 py-3 border border-gray-300 rounded-lg shadow-sm md:shadow-md scroll-mt-24"
-                :class="{ 'is-daigaku': isDaigaku, 'is-senmon': isSenmon, 'is-ouyou': isOuyou, 'is-ippan': isIppan, 'is-hengaku': isHengaku, 'is-seiho': isSeiho }"
+                :class="{ 'is-daigaku': isDaigaku, 'is-senmon': isSenmon, 'is-ouyou': isOuyou, 'is-ippan': isIppan, 'is-hengaku': isHengaku, 'is-gaika': isGaika, 'is-seiho': isSeiho }"
             >
                 <div class="flex items-start gap-2 my-4">
                 <div
@@ -97,6 +97,8 @@
                                 ? 'bg-gradient-to-b from-pink-400 to-fuchsia-400'
                                 : isHengaku
                                     ? 'bg-gradient-to-b from-teal-400 to-cyan-400'
+                                : isGaika
+                                    ? 'bg-gradient-to-b from-sky-600 to-cyan-600'
                                 : isSeiho
                                     ? 'bg-gradient-to-b from-violet-400 to-indigo-400'
                                     : 'bg-gradient-to-b from-purple-400 to-blue-400'
@@ -299,9 +301,10 @@ const page = usePage();
 const isDaigaku = computed(() => /(?:^|\/)daigaku(?:\/|$)/.test(String(page.url ?? "")));
 const isSenmon = computed(() => /(?:^|\/)senmon(?:\/|$)/.test(String(page.url ?? "")));
 const isOuyou = computed(() => /(?:^|\/)ouyou(?:\/|$)/.test(String(page.url ?? "")));
+const isGaika = computed(() => /(?:^|\/)gaika(?:[/?]|$)/.test(String(page.url ?? "")));
 const isHengaku = computed(() => /(?:^|\/)hengaku(?:\/|$)/.test(String(page.url ?? "")));
 const isIppan = computed(() => /(?:^|\/)ippan(?:\/|$)/.test(String(page.url ?? "")));
-const isSeiho = computed(() => !isDaigaku.value && !isSenmon.value && !isOuyou.value && !isIppan.value && !isHengaku.value);
+const isSeiho = computed(() => !isDaigaku.value && !isSenmon.value && !isOuyou.value && !isIppan.value && !isHengaku.value && !isGaika.value);
 const usesCompactStudyLayout = computed(() => isIppan.value || isSenmon.value);
 
 const paywallStartQuestion = computed(() => getPaywallStartQuestion(props.title));

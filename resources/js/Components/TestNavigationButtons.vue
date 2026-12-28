@@ -33,11 +33,14 @@ const page = usePage();
 const isDaigaku = computed(() => /(?:^|\/)daigaku(?:\/|$)/.test(String(page.url ?? "")));
 const isSenmon = computed(() => /(?:^|\/)senmon(?:\/|$)/.test(String(page.url ?? "")));
 const isOuyou = computed(() => /(?:^|\/)ouyou(?:\/|$)/.test(String(page.url ?? "")));
+const isGaika = computed(() => /(?:^|\/)gaika(?:[/?]|$)/.test(String(page.url ?? "")));
 const isHengaku = computed(() => /(?:^|\/)hengaku(?:\/|$)/.test(String(page.url ?? "")));
 const isIppan = computed(() => /(?:^|\/)ippan(?:\/|$)/.test(String(page.url ?? "")));
 
 const buttonClass = computed(() =>
-    isHengaku.value
+    isGaika.value
+        ? "inline-flex min-w-0 justify-center px-4 py-2 text-xs font-semibold rounded-lg border border-sky-200 text-sky-700 bg-white shadow-sm hover:bg-sky-50 transition"
+        : isHengaku.value
         ? "inline-flex min-w-0 justify-center px-4 py-2 text-xs font-semibold rounded-lg border border-teal-200 text-teal-700 bg-white shadow-sm hover:bg-teal-50 transition"
         : isDaigaku.value
         ? "inline-flex min-w-0 justify-center px-4 py-2 text-xs font-semibold rounded-lg border border-sky-200 text-sky-700 bg-white shadow-sm hover:bg-sky-50 transition"
@@ -130,7 +133,7 @@ const hengakuAutoNavigation = computed(() => {
 });
 
 const seihoAutoNavigation = computed(() => {
-    if (isDaigaku.value || isSenmon.value || isOuyou.value || isIppan.value || isHengaku.value) {
+    if (isDaigaku.value || isSenmon.value || isOuyou.value || isIppan.value || isHengaku.value || isGaika.value) {
         return { previous: null, next: null };
     }
 

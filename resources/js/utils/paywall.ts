@@ -42,6 +42,10 @@ const isHengakuFreeRoute = (): boolean => {
 };
 
 export const isPaidYear = (subject: string, _title: string = ""): boolean => {
+    if (typeof window !== "undefined" && /(?:^|\/)gaika\/2026-h1-a\/?$/.test(window.location.pathname)) {
+        return false;
+    }
+
     const year = Number(String(subject ?? "").slice(0, 4));
     const formCode = parseFormCode(subject);
     const scope = currentExamScope();

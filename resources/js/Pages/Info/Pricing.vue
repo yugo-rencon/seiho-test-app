@@ -1,6 +1,7 @@
 <script setup>
 import { Link, usePage } from "@inertiajs/vue3";
 import { computed } from "vue";
+import { GAIKA_PREMIUM_PRICE } from "@/constants/gaika";
 import SeihoTestLayout from "@/Layouts/SeihoTestLayout.vue";
 
 const props = defineProps({
@@ -15,14 +16,15 @@ const props = defineProps({
 });
 
 const page = usePage();
-const validScopes = ["seiho", "daigaku", "ippan", "senmon", "ouyou", "hengaku"];
+const validScopes = ["seiho", "daigaku", "ippan", "senmon", "ouyou", "hengaku", "gaika"];
 const currentScope = computed(() =>
     validScopes.includes(props.scope) ? props.scope : "seiho",
 );
+const isGaika = computed(() => currentScope.value === "gaika");
 const isBasicExamScope = computed(() =>
     ["ippan", "senmon", "ouyou"].includes(currentScope.value),
 );
-const hasPremium = computed(() =>
+const hasPremium = computed(() => !isGaika.value && (
     currentScope.value === "daigaku"
         ? page.props.auth?.hasPremiumDaigaku === true
         : currentScope.value === "ippan"
@@ -33,7 +35,7 @@ const hasPremium = computed(() =>
               ? page.props.auth?.hasPremiumOuyou === true
               : currentScope.value === "hengaku"
                 ? page.props.auth?.hasPremiumHengaku === true
-              : page.props.auth?.hasPremiumSeiho === true,
+              : page.props.auth?.hasPremiumSeiho === true),
 );
 const hasBasicPremium = computed(() =>
     page.props.auth?.hasPremiumBasic === true ||
@@ -43,6 +45,17 @@ const hasBasicPremium = computed(() =>
 );
 
 const scopeTheme = computed(() => {
+    if (isGaika.value) {
+        return {
+            brandName: "外貨建保険販売資格試験",
+            pricingText: "text-sky-700",
+            cardActive: "border-sky-200 ring-1 ring-sky-100",
+            badge: "border-sky-200 bg-sky-50 text-sky-700",
+            accentText: "text-sky-700",
+            dot: "bg-sky-500",
+        };
+    }
+
     if (currentScope.value === "ippan") {
         return {
             brandName: "生命保険一般課程 過去問解説",
@@ -155,6 +168,14 @@ const scopePlan = computed(() => {
         };
     }
 
+    if (isGaika.value) {
+        return {
+            price: `¥${GAIKA_PREMIUM_PRICE.toLocaleString("ja-JP")}`,
+            description: "外貨建保険販売資格試験の過去問解説を閲覧できるプランです。",
+            features: ["外貨建保険販売資格試験の掲載フォームが対象"],
+        };
+    }
+
     if (currentScope.value === "hengaku") {
         return {
             price: "¥1,280",
@@ -182,6 +203,7 @@ const scopePlan = computed(() => {
     };
 });
 const freeRouteName = computed(() => {
+    if (isGaika.value) return "gaika2026h1a";
     if (currentScope.value === "ippan") return "ippan.index";
     if (currentScope.value === "senmon") return "senmon.index";
     if (currentScope.value === "ouyou") return "ouyou.index";
@@ -189,6 +211,7 @@ const freeRouteName = computed(() => {
     return "tests.index";
 });
 const tokushoRouteName = computed(() => {
+    if (isGaika.value) return "gaika.tokusho";
     if (currentScope.value === "ippan") return "ippan.tokusho";
     if (currentScope.value === "senmon") return "senmon.tokusho";
     if (currentScope.value === "ouyou") return "ouyou.tokusho";
@@ -196,10 +219,10 @@ const tokushoRouteName = computed(() => {
     return "tokusho";
 });
 const faqRouteName = computed(() =>
-    currentScope.value === "hengaku" ? "hengaku.faq" : "faq",
+    isGaika.value ? "gaika.faq" : currentScope.value === "hengaku" ? "hengaku.faq" : "faq",
 );
 const contactRouteName = computed(() =>
-    currentScope.value === "hengaku" ? "hengaku.contact.index" : "contact.index",
+    isGaika.value ? "gaika.contact.index" : currentScope.value === "hengaku" ? "hengaku.contact.index" : "contact.index",
 );
 
 const plans = computed(() => [
@@ -314,13 +337,13 @@ const plans = computed(() => [
                             </div>
                         </div>
                         <p
-                            v-if="plan.key === 'premium' || plan.key === 'basic_bundle'"
+                            v-if="!isGaika && (plan.key === 'premium' || plan.key === 'basic_bundle')"
                             class="mt-3 inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700"
                         >
                             <span aria-hidden="true" class="mr-1">✓</span>多くの受験者にご利用いただいています！
                         </p>
                         <div
-                            v-if="plan.key === 'premium' || plan.key === 'basic_bundle'"
+                            v-if="!isGaika && (plan.key === 'premium' || plan.key === 'basic_bundle')"
                             class="relative mt-4 rounded-lg border border-slate-100 bg-slate-50/80 px-3 pb-2.5 pt-5"
                         >
                             <span class="absolute -top-2.5 left-3 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500">対応決済</span>
@@ -350,7 +373,8 @@ const plans = computed(() => [
                         </ul>
                     </div>
 
-                    <div class="mt-8">
+                    <p v-if="isGaika" class="mt-8 rounded-lg bg-sky-50 p-3 text-sm text-sky-800">販売準備中</p>
+                    <div v-else class="mt-8">
                         <Link
                             v-if="
                                 (plan.key === 'premium' && !hasPremium) ||
@@ -392,7 +416,7 @@ const plans = computed(() => [
                 </div>
             </section>
 
-            <section class="mx-auto mt-5 max-w-3xl rounded-xl border border-gray-200 bg-slate-100 px-4 py-4 text-sm font-medium leading-relaxed text-gray-700 shadow-sm">
+            <section v-if="!isGaika" class="mx-auto mt-5 max-w-3xl rounded-xl border border-gray-200 bg-slate-100 px-4 py-4 text-sm font-medium leading-relaxed text-gray-700 shadow-sm">
                 <div class="flex flex-wrap items-center gap-2">
                     <p class="font-bold text-gray-900">カード情報は当サイトに一切保存されません</p>
                     <span class="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold leading-none text-slate-500 shadow-sm">
@@ -411,7 +435,7 @@ const plans = computed(() => [
             </div>
 
             <div class="mt-5 text-center text-sm text-gray-600">
-                一部無料でご利用いただけます。
+                {{ isGaika ? "2026年4月〜8月実施のフォームAは無料です。" : "一部無料でご利用いただけます。" }}
                 <Link
                     :href="route(freeRouteName)"
                     class="font-semibold underline underline-offset-4"
@@ -426,8 +450,8 @@ const plans = computed(() => [
                 <ul class="mt-3 list-disc list-inside space-y-2">
                     <li>問題文は掲載しておりません。</li>
                     <li>内容は随時更新される場合があります。</li>
-                    <li>プレミアムの同時利用は2端末までです。</li>
-                    <li>決済はStripeを利用しています。カード情報はStripeが安全に管理し、当サイト運営者が確認することはできません。</li>
+                    <li v-if="!isGaika">プレミアムの同時利用は2端末までです。</li>
+                    <li v-if="!isGaika">決済はStripeを利用しています。カード情報はStripeが安全に管理し、当サイト運営者が確認することはできません。</li>
                 </ul>
                 <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
                     <Link :href="route(tokushoRouteName)" class="text-gray-700 underline underline-offset-4 hover:text-gray-900">

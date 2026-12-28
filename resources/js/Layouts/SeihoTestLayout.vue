@@ -6,6 +6,7 @@ import LayoutHeader from "@/Layouts/Partials/LayoutHeader.vue";
 import LayoutToast from "@/Layouts/Partials/LayoutToast.vue";
 import MobileMenuDrawer from "@/Layouts/Partials/MobileMenuDrawer.vue";
 import IncidentBanner from "@/Components/IncidentBanner.vue";
+import { GAIKA_MENU_SUBJECTS } from "@/constants/gaika";
 import { HENGAKU_MENU_SUBJECTS } from "@/constants/hengaku";
 import { MOBILE_MENU_SUBJECTS } from "@/constants/subjects";
 
@@ -36,13 +37,14 @@ const props = defineProps({
 
 const page = usePage();
 const resolvedSiteScope = computed(() => {
-    if (["daigaku", "ippan", "senmon", "ouyou", "hengaku", "seiho"].includes(props.siteScope)) {
+    if (["daigaku", "ippan", "senmon", "ouyou", "hengaku", "gaika", "seiho"].includes(props.siteScope)) {
         return props.siteScope;
     }
 
     const url = String(page.url ?? "");
     // MAMP などのサブディレクトリ配下では URL にアプリのベースパスが付くため、
     // 先頭一致ではなくパス要素として判定する。
+    if (/(?:^|\/)gaika(?:\/|$)/.test(url)) return "gaika";
     if (/(?:^|\/)hengaku(?:\/|$)/.test(url)) return "hengaku";
     if (/(?:^|\/)daigaku(?:\/|$)/.test(url)) return "daigaku";
     if (/(?:^|\/)senmon(?:\/|$)/.test(url)) return "senmon";
@@ -50,6 +52,7 @@ const resolvedSiteScope = computed(() => {
     if (/(?:^|\/)ippan(?:\/|$)/.test(url)) return "ippan";
     return "seiho";
 });
+const isGaikaPage = computed(() => resolvedSiteScope.value === "gaika");
 const isHengakuPage = computed(() => resolvedSiteScope.value === "hengaku");
 const isDaigakuPage = computed(() => resolvedSiteScope.value === "daigaku");
 const isSenmonPage = computed(() => resolvedSiteScope.value === "senmon");
@@ -57,6 +60,7 @@ const isOuyouPage = computed(() => resolvedSiteScope.value === "ouyou");
 const isIppanPage = computed(() => resolvedSiteScope.value === "ippan");
 const currentBrandName = computed(() => {
     if (props.brandName) return props.brandName;
+    if (isGaikaPage.value) return "外貨建保険販売資格試験";
     if (isHengakuPage.value) return "変額保険販売資格 過去問解説";
     if (isDaigakuPage.value) return "生命保険大学課程 過去問解説";
     if (isSenmonPage.value) return "生命保険専門課程 過去問解説";
@@ -68,6 +72,7 @@ const currentMobileBrandName = computed(() =>
     isHengakuPage.value ? "変額保険 過去問解説" : currentBrandName.value,
 );
 const currentHomeRouteName = computed(() => {
+    if (isGaikaPage.value) return "gaika.index";
     if (isHengakuPage.value) return "hengaku.index";
     if (isDaigakuPage.value) return "daigaku.index";
     if (isSenmonPage.value) return "senmon.index";
@@ -83,7 +88,9 @@ const currentContactPath = computed(() => {
     return "/contact";
 });
 const currentLogoSrc = computed(() =>
-    isHengakuPage.value
+    isGaikaPage.value
+        ? "/images/rencon-favicon-gaika.svg"
+        : isHengakuPage.value
         ? "/images/rencon-favicon-hengaku.svg?v=hengaku"
         : isDaigakuPage.value
         ? "/images/rencon-favicon-daigaku.svg?v=daigaku"
@@ -290,7 +297,8 @@ const senmonSubjects = [
 ];
 
 const menuSubjects = computed(() =>
-    isHengakuPage.value ? HENGAKU_MENU_SUBJECTS
+    isGaikaPage.value ? GAIKA_MENU_SUBJECTS
+    : isHengakuPage.value ? HENGAKU_MENU_SUBJECTS
     : isDaigakuPage.value ? daigakuSubjects
     : isIppanPage.value ? ippanSubjects
     : isOuyouPage.value ? ouyouSubjects
@@ -405,7 +413,9 @@ onBeforeUnmount(() => {
     <div
         class="min-h-screen"
         :class="
-            isDaigakuPage
+            isGaikaPage
+                ? 'bg-sky-50/50'
+                : isDaigakuPage
                 ? 'bg-[#f7fbff]'
                 : isSenmonPage
                   ? 'bg-[#fbfffb]'
@@ -427,6 +437,7 @@ onBeforeUnmount(() => {
 
         <!-- ヘッダー本体 -->
         <LayoutHeader
+            :is-gaika="isGaikaPage"
             :is-hengaku="isHengakuPage"
             :is-authenticated="isAuthenticated"
             :is-admin="isAdmin"
@@ -450,6 +461,7 @@ onBeforeUnmount(() => {
 
         <!-- ハンバーガーメニュー本体 -->
         <MobileMenuDrawer
+            :is-gaika="isGaikaPage"
             :is-hengaku="isHengakuPage"
             :open="isMenuOpen"
             :is-authenticated="isAuthenticated"
@@ -466,6 +478,7 @@ onBeforeUnmount(() => {
         <!-- フッター全体 -->
         <LayoutFooter
             v-if="!props.hideFooter"
+            :is-gaika="isGaikaPage"
             :is-hengaku="isHengakuPage"
             :brand-name="currentBrandName"
             :mobile-brand-name="currentMobileBrandName"

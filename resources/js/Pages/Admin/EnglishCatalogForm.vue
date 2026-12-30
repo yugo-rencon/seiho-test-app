@@ -7,7 +7,18 @@ const props = defineProps({ book: { type: Object, default: null } });
 const editing = computed(() => !!props.book?.id);
 const genreGroups = [
     { label: "小説", genres: ["ファンタジー", "SF", "ミステリー", "恋愛", "文学・一般小説"] },
-    { label: "ノンフィクション", genres: ["ビジネス", "自己啓発", "心理", "科学", "歴史", "社会", "伝記"] },
+    {
+        label: "ノンフィクション",
+        genres: [
+            "経済・金融",
+            "心理学・行動科学",
+            "ビジネス・経営・戦略",
+            "伝記・自伝",
+            "歴史・社会・人類学",
+            "科学・数学・統計",
+            "哲学・人生観",
+        ],
+    },
 ];
 const legacyGenre = computed(() => props.book?.genre && !genreGroups.some((group) => group.genres.includes(props.book.genre)) ? props.book.genre : null);
 const form = useForm({ title: props.book?.title || '', author: props.book?.author || '', genre: props.book?.genre || '', is_japanese_author: props.book?.is_japanese_author ?? false, cover_url: props.book?.cover_url || '', amazon_url: props.book?.amazon_url || '', rakuten_url: props.book?.rakuten_url || '', cover_image: null, word_count: props.book?.word_count || null, page_count: props.book?.page_count || null, words_per_page: props.book?.words_per_page ?? null });

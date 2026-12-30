@@ -227,7 +227,7 @@ const studyDateLabel = computed(() => {
 });
 
 const setStudySetCount = (count) => {
-    studyLogForm.set_count = Math.min(96, Math.max(minStudySetCount.value, Number(count) || 0));
+    studyLogForm.set_count = Math.min(96, Math.max(0, Number(count) || 0));
 };
 
 const adjustStudySetCount = (amount) => {
@@ -250,7 +250,6 @@ const selectedDayLogs = computed(() => {
 const currentStudyCategory = computed(() => {
     return activeTab.value === "learning" ? "学び" : "英語";
 });
-const minStudySetCount = computed(() => currentStudyCategory.value === "英語" ? 0 : 1);
 
 const currentStudySummary = computed(() => {
     if (currentStudyCategory.value === "学び") {
@@ -850,8 +849,8 @@ const deleteStudyLog = () => {
 
                             <template v-if="activeTab === 'learning' || selectedEnglishBookId">
                                 <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1 rounded-xl bg-slate-100/75 p-1">
-                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= minStudySetCount" @click="adjustStudySetCount(-1)">−</button>
-                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" :min="minStudySetCount" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
+                                    <button type="button" class="glass-control" aria-label="1セット減らす" :disabled="studyLogForm.set_count <= 0" @click="adjustStudySetCount(-1)">−</button>
+                                    <input id="study-set-count" v-model.number="studyLogForm.set_count" type="number" inputmode="numeric" min="0" max="96" step="1" required aria-label="セット数" class="exercise-number w-full rounded-full border-0 bg-transparent px-1 text-center text-xl font-bold tabular-nums text-slate-900" @input="studySaved = false" />
                                     <button type="button" class="glass-control" aria-label="1セット増やす" :disabled="studyLogForm.set_count >= 96" @click="adjustStudySetCount(1)">＋</button>
                                 </div>
                                 <div class="mt-3 flex items-center gap-2">

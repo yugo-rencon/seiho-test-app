@@ -284,14 +284,13 @@ const visibleLearningBreakdown = computed(() => {
     return (props.stats.learning_breakdown || []).filter((breakdown) => breakdown.label !== "DS検定");
 });
 
-const monthlyChartPage = ref(0);
+const currentChartYear = Number(today.slice(0, 4));
+const selectedChartYear = ref(currentChartYear);
 const monthlyChartMode = ref("monthly");
-const selectedChartMonth = ref("");
 const monthlyChartModes = [
     { value: "monthly", label: "月ごと" },
     { value: "cumulative", label: "累計" },
 ];
-const monthsPerChartPage = 12;
 let chartTouchStart = null;
 const monthlyStudyRows = computed(() => {
     const category = currentStudyCategory.value === "学び" ? "learning" : "english";
@@ -304,32 +303,27 @@ const monthlyStudyRows = computed(() => {
     }));
 });
 
-const monthlyChartRows = computed(() => {
-    const rows = monthlyStudyRows.value;
-    if (!rows.length) {
-        return [];
-    }
-
-    const rowsByMonth = new Map(rows.map((row) => [row.month, row]));
-    const months = [];
-    for (let month = rows.at(-1).month; month <= rows[0].month; month = moveMonth(month, 1)) {
-        months.push(rowsByMonth.get(month) || { month, label: month.replace("-", "/"), minutes: 0, duration: "0分" });
-    }
-
-    return months;
+const oldestChartYear = computed(() => {
+    const oldestMonth = monthlyStudyRows.value.at(-1)?.month;
+    return oldestMonth ? Math.min(currentChartYear, Number(oldestMonth.slice(0, 4))) : currentChartYear;
 });
 
 const visibleChartRows = computed(() => {
-    const rows = monthlyChartRows.value;
-    const end = rows.length - monthlyChartPage.value * monthsPerChartPage;
-    const start = Math.max(0, end - monthsPerChartPage);
-    const visibleRows = rows.slice(start, end);
-    if (monthlyChartMode.value === "monthly") {
-        return visibleRows;
-    }
+    const rowsByMonth = new Map(monthlyStudyRows.value.map((row) => [row.month, row]));
+    let cumulativeMinutes = 0;
 
-    let cumulativeMinutes = rows.slice(0, start).reduce((total, row) => total + row.minutes, 0);
-    return visibleRows.map((row) => {
+    return Array.from({ length: 12 }, (_, index) => {
+        const month = formatDateParts(selectedChartYear.value, index + 1, 1).slice(0, 7);
+        const label = month.replace("-", "/");
+        if (month > today.slice(0, 7) && !rowsByMonth.has(month)) {
+            return { month, label, minutes: 0, duration: "", future: true };
+        }
+
+        const row = rowsByMonth.get(month) || { month, label, minutes: 0, duration: "0分" };
+        if (monthlyChartMode.value === "monthly") {
+            return row;
+        }
+
         cumulativeMinutes += row.minutes;
         const hours = Math.floor(cumulativeMinutes / 60);
         const minutes = cumulativeMinutes % 60;
@@ -339,22 +333,16 @@ const visibleChartRows = computed(() => {
     });
 });
 
-const selectedChartRow = computed(() =>
-    visibleChartRows.value.find((row) => row.month === selectedChartMonth.value) || visibleChartRows.value.at(-1),
-);
-
 const monthlyChartMaxHours = computed(() => Math.max(1, Math.ceil(
     visibleChartRows.value.reduce((max, row) => Math.max(max, row.minutes), 0) / 60,
 )));
 
-const oldestChartPage = computed(() => Math.max(0, Math.ceil(monthlyChartRows.value.length / monthsPerChartPage) - 1));
-
-watch([currentStudyCategory, () => monthlyChartRows.value.at(-1)?.month], () => {
-    monthlyChartPage.value = 0;
+watch([currentStudyCategory, oldestChartYear], () => {
+    selectedChartYear.value = currentChartYear;
 });
 
 const moveMonthlyChart = (offset) => {
-    monthlyChartPage.value = Math.max(0, Math.min(oldestChartPage.value, monthlyChartPage.value + offset));
+    selectedChartYear.value = Math.max(oldestChartYear.value, Math.min(currentChartYear, selectedChartYear.value + offset));
 };
 
 const startChartSwipe = (event) => {
@@ -372,7 +360,7 @@ const finishChartSwipe = (event) => {
     chartTouchStart = null;
 
     if (Math.abs(horizontal) > 40 && Math.abs(horizontal) > Math.abs(vertical)) {
-        moveMonthlyChart(horizontal > 0 ? 1 : -1);
+        moveMonthlyChart(horizontal > 0 ? -1 : 1);
     }
 };
 
@@ -719,7 +707,7 @@ const deleteStudyLog = () => {
 
                     <div>
                         <h2 class="px-1 text-base font-semibold text-slate-900">月別{{ currentStudySummary.label }}時間</h2>
-                        <div v-if="monthlyChartRows.length" class="glass-panel mt-2 min-w-0 rounded-2xl p-3 sm:p-4">
+                        <div v-if="monthlyStudyRows.length" class="glass-panel mt-2 min-w-0 rounded-2xl p-3 sm:p-4">
                             <div role="group" aria-label="グラフの集計方法" class="mb-2 inline-flex gap-1 rounded-full bg-slate-100 p-1">
                                 <button
                                     v-for="mode in monthlyChartModes"
@@ -735,9 +723,10 @@ const deleteStudyLog = () => {
                             </div>
                             <div class="mb-1 flex items-center justify-between gap-2">
                                 <span class="text-xs tabular-nums text-slate-600">{{ monthlyChartMaxHours }}時間</span>
-                                <div v-if="oldestChartPage > 0" class="flex gap-1">
-                                    <button type="button" class="glass-control px-3 text-xs" :disabled="monthlyChartPage === oldestChartPage" @click="moveMonthlyChart(1)">過去へ</button>
-                                    <button type="button" class="glass-control px-3 text-xs" :disabled="monthlyChartPage === 0" @click="moveMonthlyChart(-1)">最近へ</button>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="selectedChartYear === oldestChartYear" @click="moveMonthlyChart(-1)">前年</button>
+                                    <span class="text-sm font-semibold tabular-nums text-slate-900" aria-live="polite">{{ selectedChartYear }}年</span>
+                                    <button type="button" class="glass-control px-3 text-xs" :disabled="selectedChartYear === currentChartYear" @click="moveMonthlyChart(1)">翌年</button>
                                 </div>
                             </div>
                             <div
@@ -748,26 +737,15 @@ const deleteStudyLog = () => {
                                 @touchend.passive="finishChartSwipe"
                                 @touchcancel.passive="chartTouchStart = null"
                             >
-                                <ul class="grid grid-cols-12">
-                                    <li v-for="row in visibleChartRows" :key="row.month" class="min-w-0">
-                                        <button
-                                            type="button"
-                                            class="block w-full rounded-sm text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--category-accent)]"
-                                            :aria-label="`${row.label} ${row.duration}`"
-                                            :aria-pressed="selectedChartRow?.month === row.month"
-                                            @click="selectedChartMonth = row.month"
-                                        >
-                                            <span aria-hidden="true" class="flex h-40 items-end justify-center border-y border-slate-200 sm:h-56" :class="selectedChartRow?.month === row.month ? 'glass-selected' : 'bg-slate-50/60'">
-                                                <span class="monthly-study-bar w-1/2 max-w-7 rounded-t-md" :style="{ height: `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></span>
-                                            </span>
-                                            <span aria-hidden="true" class="block py-2 text-[10px] tabular-nums text-slate-600 sm:text-xs">{{ Number(row.month.slice(-2)) }}月</span>
-                                        </button>
+                                <ul class="divide-y divide-slate-100 sm:grid sm:grid-cols-12 sm:divide-y-0">
+                                    <li v-for="row in visibleChartRows" :key="row.month" class="monthly-chart-row min-w-0 text-xs tabular-nums">
+                                        <span :class="row.future ? 'text-slate-400' : 'text-slate-600'">{{ Number(row.month.slice(-2)) }}月</span>
+                                        <span aria-hidden="true" class="monthly-chart-track bg-slate-100/70">
+                                            <span class="monthly-study-bar" :style="{ '--bar-size': `${row.minutes / (monthlyChartMaxHours * 60) * 100}%` }"></span>
+                                        </span>
+                                        <span class="category-accent text-right font-semibold sm:text-center">{{ row.duration }}</span>
                                     </li>
                                 </ul>
-                            </div>
-                            <div v-if="selectedChartRow" class="flex items-center justify-between gap-2 border-t border-slate-200 px-1 pt-2 text-sm tabular-nums" aria-live="polite">
-                                <span class="text-slate-600">{{ selectedChartRow.label }}</span>
-                                <span class="category-accent font-semibold">{{ selectedChartRow.duration }}</span>
                             </div>
                         </div>
                         <p v-else class="mt-2 px-1 text-sm text-slate-600">月別の記録はありません。</p>
@@ -1112,8 +1090,50 @@ const deleteStudyLog = () => {
     touch-action: pan-y pinch-zoom;
 }
 
+.monthly-chart-row {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 6.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+}
+
+.monthly-chart-track {
+    display: flex;
+    height: 0.625rem;
+    border-radius: 9999px;
+}
+
 .monthly-study-bar {
+    width: var(--bar-size);
+    border-radius: inherit;
     background: var(--category-accent);
+}
+
+@media (min-width: 640px) {
+    .monthly-chart-row {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 14rem auto 1fr;
+        align-items: start;
+        text-align: center;
+        padding: 0;
+    }
+
+    .monthly-chart-track {
+        grid-row: 1;
+        height: 100%;
+        align-items: flex-end;
+        justify-content: center;
+        border-block: 1px solid #e2e8f0;
+        border-radius: 0;
+    }
+
+    .monthly-study-bar {
+        width: 50%;
+        max-width: 1.75rem;
+        height: var(--bar-size);
+        border-radius: 0.375rem 0.375rem 0 0;
+    }
 }
 
 .glass-panel {

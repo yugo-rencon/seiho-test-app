@@ -1,5 +1,5 @@
 <script setup>
-import { Link, useForm } from "@inertiajs/vue3";
+import { Link, useForm, usePage } from "@inertiajs/vue3";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import PersonalActivityCalendar from "@/Components/PersonalActivityCalendar.vue";
 import PersonalToolsLayout from "@/Layouts/PersonalToolsLayout.vue";
@@ -51,7 +51,11 @@ const props = defineProps({
 });
 
 const activeTab = ref("english");
-const selectedStudyTabs = reactive({ english: "input", learning: "input" });
+const query = new URLSearchParams(usePage().url.split("?")[1]);
+const selectedStudyTabs = reactive({
+    english: query.get("english_tab") === "record" ? "record" : "input",
+    learning: "input",
+});
 const activeStudyTab = computed({
     get: () => selectedStudyTabs[activeTab.value],
     set: (tab) => {

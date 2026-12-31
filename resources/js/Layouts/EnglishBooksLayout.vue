@@ -25,6 +25,12 @@ const isCatalogPage = computed(() => String(page.url ?? "").startsWith("/admin/e
                 <nav class="order-3 flex w-full min-w-0 items-center gap-5 border-t border-[#edf0ee] pt-3 text-sm font-bold sm:order-none sm:w-auto sm:border-0 sm:pt-0" aria-label="洋書管理">
                     <Link :href="route('admin.englishBooks.index')" class="border-b-2 py-2 transition" :class="isShelfPage ? 'border-[#167a55] text-[#167a55]' : 'border-transparent text-[#657069] hover:border-[#b9c9c0] hover:text-[#202522]'">わたしの本棚</Link>
                     <Link :href="route('admin.englishBooks.catalog')" class="border-b-2 py-2 transition" :class="isCatalogPage ? 'border-[#167a55] text-[#167a55]' : 'border-transparent text-[#657069] hover:border-[#b9c9c0] hover:text-[#202522]'">本のデータベース</Link>
+                    <Link
+                        :href="route('admin.personal.index', { english_tab: 'record' })"
+                        class="ml-auto shrink-0 py-2 text-xs font-medium text-[#657069] underline-offset-4 hover:underline focus-visible:underline"
+                    >
+                        英語の記録
+                    </Link>
                 </nav>
             </div>
         </header>
